@@ -311,7 +311,7 @@ export const DASHBOARD_TAB_GUIDES: Record<DashboardTabKey, TabGuideSpec> = {
           },
           {
             label: 'Hardware & FPS (Advanced)',
-            text: 'Auto prefers WebGPU when available, verifies WebGPU device readiness and text embedding accuracy at startup, and automatically falls back to CPU (WASM) if a GPU driver cannot initialize or produces inaccurate results. Lower Watch Frame Sampling FPS (e.g. 0.5 FPS) to save battery, or raise it (up to 2.0 FPS) for faster visual Watch pauses.',
+            text: 'Auto prefers WebGPU when available, verifies WebGPU device readiness and text embedding accuracy at startup, and automatically falls back to CPU (WASM) if a GPU driver cannot initialize or produces inaccurate results—clearly distinguishing CPU-only devices from GPUs where WebGPU fell back to WASM. Lower Watch Frame Sampling FPS (e.g. 0.5 FPS) to save battery, or raise it (up to 2.0 FPS) for faster visual Watch pauses.',
           },
           {
             label: 'GPU Background Pacing',
@@ -370,7 +370,7 @@ export const DASHBOARD_TAB_GUIDES: Record<DashboardTabKey, TabGuideSpec> = {
           },
           {
             label: 'Automated checks',
-            text: 'Picalu highlights actionable setup or runtime notices automatically (such as un-downloaded Smart AI packs, Text-Only mode with Thumbnail rules, worker memory resets, or DRM-protected Watch frames).',
+            text: 'Picalu highlights actionable setup or runtime notices automatically (such as un-downloaded Smart AI packs, WebGPU-to-WASM accuracy or session fallbacks, Text-Only mode with Thumbnail rules, worker memory resets, or DRM-protected Watch frames).',
           },
         ],
       },

@@ -5,6 +5,7 @@ import type { TestRuleResultPayload } from '../../../shared/messages';
 import { meetsThreshold } from '../../../shared/text-matcher';
 import { UiIcon } from '../../shared/Icons';
 import {
+  formatSandboxVisionDetail,
   formatTimestamp,
   SANDBOX_SOURCE_ICONS,
   type DraftState,
@@ -380,11 +381,11 @@ export function RuleSandboxPanel({
                     {
                       label: t('rules.sandbox.row.thumbnail'),
                       score: testResult.imageScore,
-                      detail:
-                        testResult.visionDetail ??
-                        (testResult.imageScore !== null
-                          ? t('rules.sandbox.detail.siglipVisual')
-                          : t('rules.sandbox.detail.visionInactive')),
+                      detail: formatSandboxVisionDetail(
+                        testResult.visionDetail,
+                        testResult.imageScore,
+                        t
+                      ),
                       emptyLabel:
                         testResult.visionDetail === 'Thumbnails & Video Frames unchecked'
                           ? t('rules.sandbox.empty.notActive')

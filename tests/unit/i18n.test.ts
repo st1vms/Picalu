@@ -225,6 +225,59 @@ describe('Picalu Localization (i18n) Engine, Catalogs, UI & SEO', () => {
     }
   });
 
+  it('verifies every static t/tc/translate key referenced in src/ and website/src/ exists in its allowed namespace catalogs', () => {
+    const nsKeys = new Map<string, Set<string>>();
+    for (const file of CATALOG_FILES) {
+      const obj = JSON.parse(
+        fs.readFileSync(path.join(CATALOGS_DIR, 'en', file), 'utf8')
+      ) as Record<string, string>;
+      nsKeys.set(file.replace(/\.json$/, ''), new Set(Object.keys(obj)));
+    }
+
+    const walk = (dir: string, out: string[] = []): string[] => {
+      if (!fs.existsSync(dir)) return out;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full, out);
+        else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(full);
+      }
+      return out;
+    };
+
+    const allowedFor = (relPath: string): string[] => {
+      if (relPath.startsWith('src/ui/popup/')) return ['common', 'popup'];
+      if (relPath.startsWith('src/ui/dashboard/')) return ['common', 'dashboard', 'guide'];
+      if (relPath.startsWith('src/ui/shared/')) return ['common'];
+      if (relPath.startsWith('src/content/')) return ['common', 'content'];
+      if (relPath.startsWith('website/src/')) return ['common', 'website'];
+      if (relPath.startsWith('src/shared/')) return ['common', 'content'];
+      return ['common', 'content', 'popup', 'dashboard', 'guide', 'website'];
+    };
+
+    const files = [...walk(path.resolve('src')), ...walk(path.resolve('website/src'))];
+    const callRe = /(?:^|[^.\w$])(?:t|tc|translate)\(\s*(['"])([a-zA-Z0-9_.-]+)\1/g;
+    const missing: string[] = [];
+    let checked = 0;
+
+    for (const absPath of files) {
+      const relPath = path.relative(path.resolve('.'), absPath).replace(/\\/g, '/');
+      const allowed = allowedFor(relPath);
+      const source = fs.readFileSync(absPath, 'utf8');
+      let match: RegExpExecArray | null;
+      while ((match = callRe.exec(source))) {
+        checked++;
+        const key = match[2];
+        if (!allowed.some((ns) => nsKeys.get(ns)?.has(key))) {
+          const line = source.slice(0, match.index).split('\n').length;
+          missing.push(`${relPath}:${line} -> "${key}" not in [${allowed.join(', ')}]`);
+        }
+      }
+    }
+
+    expect(checked).toBeGreaterThan(500);
+    expect(missing).toEqual([]);
+  });
+
   it('switches language live via flag icon picker, updates translated text & dir="rtl" across UI (preserving Gemma notice)', async () => {
     const itDashboard = await loadNamespace('it', 'dashboard');
     const enDashboard = await loadNamespace('en', 'dashboard');

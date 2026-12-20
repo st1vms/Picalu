@@ -306,6 +306,70 @@ function computeRuleKeywordStats(keywords: string[]): {
   };
 }
 
+export interface DiagnosticEventSignals {
+  workerCrashes: number;
+  webgpuTextFallbacks: number;
+  webgpuSessionRecoveries: number;
+  networkHealth: DiagnosticExportSummary['networkHealth'];
+}
+
+/**
+ * Aggregates runtime failure, WebGPU fallback, and YouTube network health counters
+ * from diagnostic log entries. Shared between live Dashboard hints and exported JSON
+ * diagnostic bundles so both surfaces always stay in sync.
+ */
+export function summarizeDiagnosticEvents(
+  events: readonly DiagnosticLogEntry[]
+): DiagnosticEventSignals {
+  let workerCrashes = 0;
+  let webgpuTextFallbacks = 0;
+  let webgpuSessionRecoveries = 0;
+  const networkHealth: DiagnosticExportSummary['networkHealth'] = {
+    timedtextBlocks: 0,
+    cardCaptionCooldowns: 0,
+    playerHttpErrors: 0,
+    playerBotCooldowns: 0,
+    emptyCardMetaLookups: 0,
+    emptyThumbnailFetches: 0,
+    drmFrameBlocks: 0,
+  };
+
+  for (const ev of events) {
+    if (ev.event === 'worker_crash' || ev.event === 'worker_unhandled_rejection') {
+      workerCrashes++;
+    } else if (ev.event === 'model_text_webgpu_parity_failed') {
+      webgpuTextFallbacks++;
+    } else if (ev.event === 'model_webgpu_session_poisoned' || ev.event === 'worker_respawn_wasm') {
+      webgpuSessionRecoveries++;
+    } else if (ev.event === 'caption_timedtext_http_blocked') {
+      networkHealth.timedtextBlocks++;
+    } else if (ev.event === 'card_caption_timedtext_cooldown') {
+      networkHealth.cardCaptionCooldowns = (networkHealth.cardCaptionCooldowns ?? 0) + 1;
+    } else if (ev.event === 'caption_android_player_http_error') {
+      networkHealth.playerHttpErrors++;
+    } else if (
+      ev.event === 'innertube_player_bot_cooldown' ||
+      ev.event === 'youtube_rate_limit_backoff' ||
+      ev.event === 'youtube_auth_block_backoff'
+    ) {
+      networkHealth.playerBotCooldowns++;
+    } else if (ev.event === 'card_meta_fetch_empty') {
+      networkHealth.emptyCardMetaLookups++;
+    } else if (ev.event === 'pass2_thumbnail_fetch_empty') {
+      networkHealth.emptyThumbnailFetches++;
+    } else if (ev.event === 'watch_drm_or_blank_frames_blocked') {
+      networkHealth.drmFrameBlocks++;
+    }
+  }
+
+  return {
+    workerCrashes,
+    webgpuTextFallbacks,
+    webgpuSessionRecoveries,
+    networkHealth,
+  };
+}
+
 /**
  * Generates actionable, privacy-safe troubleshooting hints for both Dashboard users
  * and developers/AI agents inspecting an exported diagnostic bundle.
@@ -396,13 +460,22 @@ export function computeDiagnosticHints(params: {
     );
   }
 
-  if (webgpuTextFallbacks > 0) {
+  if (webgpuTextFallbacks > 0 || modelStatus.textWebgpuFallback === 'parity_failed') {
+    const driftSuffix =
+      typeof modelStatus.textWebgpuFallbackDrift === 'number' &&
+      Number.isFinite(modelStatus.textWebgpuFallbackDrift)
+        ? ` (maxDrift=${modelStatus.textWebgpuFallbackDrift.toFixed(4)})`
+        : '';
+    const visionTail =
+      modelStatus.visionReady && modelStatus.activeBackend === 'webgpu'
+        ? ' while keeping WebGPU active for visual scanning'
+        : ' (hardware WebGPU is available on this device, but text AI is running on WASM for accuracy)';
     hints.push(
-      'WebGPU text embeddings failed accuracy verification on this GPU/driver, so Picalu automatically switched EmbeddingGemma text AI to CPU (WASM SIMD) while keeping WebGPU available for visual scanning.'
+      `WebGPU text embeddings failed accuracy verification on this GPU/driver${driftSuffix}, so Picalu automatically switched EmbeddingGemma text AI to CPU (WASM SIMD)${visionTail}.`
     );
   }
 
-  if (webgpuSessionRecoveries > 0) {
+  if (webgpuSessionRecoveries > 0 || modelStatus.textWebgpuFallback === 'session_error') {
     hints.push(
       'WebGPU failed to initialize a GPU device/session on this system, so Picalu automatically respawned the inference worker in CPU (WASM SIMD) mode.'
     );
@@ -496,50 +569,15 @@ export function buildDiagnosticExportBundle(params: {
     ui: 0,
   };
 
-  let workerCrashes = 0;
-  let webgpuTextFallbacks = 0;
-  let webgpuSessionRecoveries = 0;
+  const { workerCrashes, webgpuTextFallbacks, webgpuSessionRecoveries, networkHealth } =
+    summarizeDiagnosticEvents(chronological);
   const latencies: number[] = [];
   const recentErrors: DiagnosticExportSummary['recentErrors'] = [];
-  const networkHealth: DiagnosticExportSummary['networkHealth'] = {
-    timedtextBlocks: 0,
-    cardCaptionCooldowns: 0,
-    playerHttpErrors: 0,
-    playerBotCooldowns: 0,
-    emptyCardMetaLookups: 0,
-    emptyThumbnailFetches: 0,
-    drmFrameBlocks: 0,
-  };
 
   const formattedEvents: Array<DiagnosticLogEntry & { iso: string }> = chronological.map((ev) => {
     byLevel[ev.level] = (byLevel[ev.level] ?? 0) + 1;
     byCategory[ev.category] = (byCategory[ev.category] ?? 0) + 1;
     bySource[ev.source] = (bySource[ev.source] ?? 0) + 1;
-
-    if (ev.event === 'worker_crash' || ev.event === 'worker_unhandled_rejection') {
-      workerCrashes++;
-    }
-    if (ev.event === 'model_text_webgpu_parity_failed') {
-      webgpuTextFallbacks++;
-    }
-    if (ev.event === 'model_webgpu_session_poisoned' || ev.event === 'worker_respawn_wasm') {
-      webgpuSessionRecoveries++;
-    }
-    if (ev.event === 'caption_timedtext_http_blocked') networkHealth.timedtextBlocks++;
-    if (ev.event === 'card_caption_timedtext_cooldown') {
-      networkHealth.cardCaptionCooldowns = (networkHealth.cardCaptionCooldowns ?? 0) + 1;
-    }
-    if (ev.event === 'caption_android_player_http_error') networkHealth.playerHttpErrors++;
-    if (
-      ev.event === 'innertube_player_bot_cooldown' ||
-      ev.event === 'youtube_rate_limit_backoff' ||
-      ev.event === 'youtube_auth_block_backoff'
-    ) {
-      networkHealth.playerBotCooldowns++;
-    }
-    if (ev.event === 'card_meta_fetch_empty') networkHealth.emptyCardMetaLookups++;
-    if (ev.event === 'pass2_thumbnail_fetch_empty') networkHealth.emptyThumbnailFetches++;
-    if (ev.event === 'watch_drm_or_blank_frames_blocked') networkHealth.drmFrameBlocks++;
 
     const ms = ev.data?.inferenceMs;
     if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) {

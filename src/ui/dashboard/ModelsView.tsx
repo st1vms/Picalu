@@ -269,9 +269,17 @@ export function ModelsView({
             {advancedMode && (
               <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
                 {t('models.tech.model')} <code>{modelStatus.modelId}</code> · {t('models.tech.webgpu')}{' '}
-                {modelStatus.webgpuAvailable
-                  ? t('models.tech.webgpuSupported')
-                  : t('models.tech.webgpuUnavailable')}{' '}
+                {!modelStatus.webgpuAvailable
+                  ? t('models.tech.webgpuUnavailable')
+                  : modelStatus.state === 'ready' &&
+                      modelStatus.textWebgpuFallback === 'parity_failed'
+                    ? t('models.tech.webgpuParityFallback')
+                    : modelStatus.state === 'ready' &&
+                        modelStatus.textWebgpuFallback === 'session_error'
+                      ? t('models.tech.webgpuSessionFallback')
+                      : settings.backendPreference === 'wasm'
+                        ? t('models.tech.webgpuForcedWasm')
+                        : t('models.tech.webgpuSupported')}{' '}
                 · {t('models.tech.active')}{' '}
                 <strong>
                   {modelStatus.activeBackend === 'wasm' &&
@@ -333,6 +341,25 @@ export function ModelsView({
             </div>
           </div>
         )}
+
+        {settings.aiEnabled &&
+          modelStatus.state === 'ready' &&
+          modelStatus.textWebgpuFallback && (
+            <div className="banner banner-soft" style={{ fontSize: 12, lineHeight: 1.45 }}>
+              <div>
+                <strong>
+                  {modelStatus.textWebgpuFallback === 'parity_failed'
+                    ? t('models.fallback.parityPrefix')
+                    : t('models.fallback.sessionPrefix')}
+                </strong>{' '}
+                {modelStatus.textWebgpuFallback === 'parity_failed'
+                  ? modelStatus.visionReady && modelStatus.activeBackend === 'webgpu'
+                    ? t('models.fallback.parityMixedBody')
+                    : t('models.fallback.parityWasmBody')
+                  : t('models.fallback.sessionBody')}
+              </div>
+            </div>
+          )}
 
         {modelStatus.warning && (
           <div className="banner banner-warn">

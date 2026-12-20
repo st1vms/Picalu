@@ -16,4 +16,5 @@ export {
   buildDiagnosticExportBundle,
   buildDiagnosticExportFilename,
   computeDiagnosticHints,
+  summarizeDiagnosticEvents,
 } from './diagnostics/exporter';

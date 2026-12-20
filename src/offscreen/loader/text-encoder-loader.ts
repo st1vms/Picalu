@@ -7,7 +7,12 @@ import {
 } from '@huggingface/transformers';
 import { getModelAnchors, putModelAnchors } from '../../shared/idb';
 import type { ModelPackDescriptor } from '../../shared/model-catalog';
-import type { ActiveBackend, HardwareBackend, ModelPackId } from '../../shared/types';
+import type {
+  ActiveBackend,
+  HardwareBackend,
+  ModelPackId,
+  TextWebGpuFallbackReason,
+} from '../../shared/types';
 import {
   buildCenteredAnchorBank,
   classifyKeywordVisualFromEmbeddings,
@@ -55,6 +60,8 @@ export interface TextStageResult {
   poisonedWasmInit?: boolean;
   engine?: LoadedEngine;
   activeTextBackend?: ActiveBackend;
+  textWebgpuFallback?: TextWebGpuFallbackReason;
+  textWebgpuFallbackDrift?: number;
   activeWasmThreads: number;
   visualizabilityAnchors?: VisualizabilityAnchors;
   visualizabilityCache?: Map<string, KeywordVisualizabilityItem>;
@@ -141,6 +148,8 @@ export async function loadTextEncoderStage(params: {
       : [{ device: 'wasm', dtype: pack.textDtype }];
 
     let activeTextBackend: ActiveBackend = 'wasm';
+    let textWebgpuFallback: TextWebGpuFallbackReason | undefined;
+    let textWebgpuFallbackDrift: number | undefined;
     let webgpuSessionCreateError: string | null = null;
     let poisonedWasmInit = false;
     const textErrors: string[] = [];
@@ -259,6 +268,8 @@ export async function loadTextEncoderStage(params: {
 
         if (!parity.ok) {
           await disposeCandidate();
+          textWebgpuFallback = 'parity_failed';
+          textWebgpuFallbackDrift = Number(parity.maxDrift.toFixed(4));
           onDiagnostic?.(
             'warn',
             'model_text_webgpu_parity_failed',
@@ -266,7 +277,7 @@ export async function loadTextEncoderStage(params: {
             {
               device: cand.device,
               dtype: cand.dtype,
-              maxDrift: Number(parity.maxDrift.toFixed(4)),
+              maxDrift: textWebgpuFallbackDrift,
               paddedSelfSim: Number(parity.paddedSelfSim.toFixed(4)),
               minPositive: Number(parity.minPositive.toFixed(4)),
               maxNegative: Number(parity.maxNegative.toFixed(4)),
@@ -368,6 +379,9 @@ export async function loadTextEncoderStage(params: {
           }
         }
         textErrors.push(`${cand.device}/${cand.dtype}: ${msg}`);
+        if (cand.device === 'webgpu' && !textWebgpuFallback) {
+          textWebgpuFallback = 'session_error';
+        }
         onDiagnostic?.('warn', 'model_text_candidate_failed', `Text model candidate failed on ${cand.device}/${cand.dtype}`, {
           device: cand.device,
           dtype: cand.dtype,
@@ -727,10 +741,17 @@ export async function loadTextEncoderStage(params: {
       return results;
     };
 
+    if (activeTextBackend === 'webgpu') {
+      textWebgpuFallback = undefined;
+      textWebgpuFallbackDrift = undefined;
+    }
+
     onDiagnostic?.('info', 'model_text_ready', `Text encoder (${pack.textRepoId}) warmed up`, {
       repo: pack.textRepoId,
       dtype: pack.textDtype,
       device: activeTextBackend,
+      ...(textWebgpuFallback ? { textWebgpuFallback } : {}),
+      ...(textWebgpuFallbackDrift !== undefined ? { textWebgpuFallbackDrift } : {}),
       embeddingDim: queryAnchorVecs[0].length,
       anchorCount: TEXT_NOISE_ANCHOR_PROMPTS.length + queryAnchorBatch.length,
       uniqueAnchorCount: TEXT_NOISE_ANCHOR_PROMPTS.length + uniqueQueryPrompts.length,
@@ -769,6 +790,8 @@ export async function loadTextEncoderStage(params: {
     return {
       engine,
       activeTextBackend,
+      textWebgpuFallback,
+      textWebgpuFallbackDrift,
       activeWasmThreads,
       visualizabilityAnchors,
       visualizabilityCache,

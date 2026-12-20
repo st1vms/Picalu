@@ -86,3 +86,47 @@ export function formatTimestamp(sec: number | null | undefined): string {
   const secs = total % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
+
+export function formatSandboxVisionDetail(
+  detail: string | undefined,
+  imageScore: number | null,
+  t: TranslateFn
+): string {
+  if (!detail) {
+    return imageScore !== null
+      ? t('rules.sandbox.detail.siglipVisual')
+      : t('rules.sandbox.detail.visionInactive');
+  }
+  switch (detail) {
+    case 'Thumbnails & Video Frames unchecked':
+      return t('rules.sandbox.detail.visionUnchecked');
+    case 'No visual keywords configured':
+      return t('rules.sandbox.detail.noVisualKeywords');
+    case 'No thumbnail fetched':
+      return t('rules.sandbox.detail.noThumbnailFetched');
+    case 'Smart AI is turned off':
+      return t('rules.sandbox.detail.smartAiOff');
+    case 'Download Recommended mode in Smart AI to enable vision':
+      return t('rules.sandbox.detail.downloadVisualPack');
+    case 'Text-Only mode active — switch to Recommended in Smart AI':
+      return t('rules.sandbox.detail.textOnlyActive');
+    case 'Vision AI inactive':
+      return t('rules.sandbox.detail.visionInactive');
+    default: {
+      const loadingMatch = /^Smart AI is loading \((\d+)%\)\.\.\.$/.exec(detail);
+      if (loadingMatch) {
+        return t('rules.sandbox.detail.smartAiLoading', { pct: loadingMatch[1] });
+      }
+      const skippedMatch = /^Skipped — non-visual topic \((.+)\)$/.exec(detail);
+      if (skippedMatch) {
+        return t('rules.sandbox.detail.skippedNonVisual', { topics: skippedMatch[1] });
+      }
+      if (detail.startsWith('Vision error:')) {
+        return t('rules.sandbox.detail.visionError', {
+          error: detail.slice('Vision error:'.length).trim(),
+        });
+      }
+      return detail;
+    }
+  }
+}
