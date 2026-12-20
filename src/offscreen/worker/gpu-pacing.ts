@@ -133,7 +133,7 @@ export class PacingController {
     done?.();
   }
 
-  public wakeIfHigherPriority(incomingPriority: number, mode: GpuPacingMode = 'balanced'): void {
+  public wakeIfHigherPriority(incomingPriority: number, mode: GpuPacingMode = 'off'): void {
     if (!this.isSleeping()) return;
     if (
       shouldWakePacingForIncomingPriority(incomingPriority, mode) ||

@@ -107,7 +107,7 @@
   "models.performance-and-cache.item3.label": "硬體與 FPS（進階）",
   "models.performance-and-cache.item3.text": "「自動」在可用時優先採用 WebGPU，於啟動時驗證 WebGPU 裝置就緒狀態與文字嵌入準確度，若 GPU 驅動程式無法初始化或產生不準確結果則自動退回 CPU（WASM），並清楚區分純 CPU 裝置與由 WebGPU 退回 WASM 的 GPU。調降「觀看影片畫格取樣頻率」（例如 0.5 FPS）可節省電量，調高（最高 2.0 FPS）則可加快觀看頁面的視覺暫停反應。",
   "models.performance-and-cache.item4.label": "GPU 背景節奏控制",
-  "models.performance-and-cache.item4.text": "控制 WebGPU 如何間隔背景與畫面外掃描，以避免短暫的 100% GPU 風扇飆升。均衡（預設）讓可見卡片與即時規則沙盒保持全速，同時略微分散縮圖與畫面外任務；安靜會在批次之間增加額外冷卻時間以獲得最低風扇噪音；關閉則不限速執行 WebGPU。快取影片、關鍵字比對與 CPU (WASM) 模式不會延遲，捲動頁面時任何背景停頓都會立即取消。",
+  "models.performance-and-cache.item4.text": "控制 WebGPU 如何間隔背景與畫面外掃描，以避免短暫的 100% GPU 風扇飆升。關閉（預設）不限速執行 WebGPU 以獲得最高速度；均衡讓可見卡片與即時規則沙盒保持全速，同時略微分散縮圖與畫面外任務；安靜會在批次之間增加額外冷卻時間以獲得最低風扇噪音。快取影片、關鍵字比對與 CPU (WASM) 模式不會延遲，捲動頁面時任何背景停頓都會立即取消。",
   "models.youtube-requests-privacy.title": "YouTube 請求與隱私權",
   "models.youtube-requests-privacy.badge": "隱私權",
   "models.youtube-requests-privacy.item0.label": "僅限頁面資料模式",

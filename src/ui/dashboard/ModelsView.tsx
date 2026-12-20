@@ -493,9 +493,9 @@ export function ModelsView({
                 void updateSetting({ gpuPacingMode: e.target.value as GpuPacingMode })
               }
             >
+              <option value="off">{t('models.pacing.off')}</option>
               <option value="balanced">{t('models.pacing.balanced')}</option>
               <option value="quiet">{t('models.pacing.quiet')}</option>
-              <option value="off">{t('models.pacing.off')}</option>
             </select>
           </div>
         )}

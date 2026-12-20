@@ -15,8 +15,8 @@ afterEach(() => {
 });
 
 describe('GPU Background Pacing', () => {
-  it('defaults to balanced and normalizes invalid stored values', async () => {
-    expect(DEFAULT_SETTINGS.gpuPacingMode).toBe('balanced');
+  it('defaults to off and normalizes invalid stored values', async () => {
+    expect(DEFAULT_SETTINGS.gpuPacingMode).toBe('off');
 
     const storageMap: Record<string, unknown> = {
       [STORAGE_KEYS.SETTINGS]: { gpuPacingMode: 'invalid-mode' },
@@ -28,10 +28,10 @@ describe('GPU Background Pacing', () => {
         },
       },
     });
-    expect((await getSettings()).gpuPacingMode).toBe('balanced');
+    expect((await getSettings()).gpuPacingMode).toBe('off');
 
     storageMap[STORAGE_KEYS.SETTINGS] = {};
-    expect((await getSettings()).gpuPacingMode).toBe('balanced');
+    expect((await getSettings()).gpuPacingMode).toBe('off');
 
     for (const mode of ['off', 'balanced', 'quiet'] as const satisfies GpuPacingMode[]) {
       storageMap[STORAGE_KEYS.SETTINGS] = { gpuPacingMode: mode };

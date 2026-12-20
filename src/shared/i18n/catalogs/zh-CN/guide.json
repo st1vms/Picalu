@@ -107,7 +107,7 @@
   "models.performance-and-cache.item3.label": "硬件与 FPS（高级）",
   "models.performance-and-cache.item3.text": "“自动”模式在可用时优先使用 WebGPU，启动时会验证 WebGPU 设备就绪状态与文本嵌入准确度，若 GPU 驱动无法初始化或输出不准确则自动回退到 CPU（WASM），并清晰区分纯 CPU 设备与从 WebGPU 回退到 WASM 的 GPU。降低“观看视频帧采样率”（例如 0.5 FPS）可省电，提高采样率（最高 2.0 FPS）可加快观看页视觉暂停响应。",
   "models.performance-and-cache.item4.label": "GPU 后台节奏控制",
-  "models.performance-and-cache.item4.text": "控制 WebGPU 如何间隔后台和屏幕外扫描，以避免短暂的 100% GPU 风扇飙升。均衡（默认）让可见卡片和实时规则沙盒保持全速，同时轻微分散缩略图与屏幕外任务；安静会在批次之间增加额外冷却时间以获得最低风扇噪音；关闭则不限速运行 WebGPU。缓存视频、关键词匹配和 CPU (WASM) 模式不会被延迟，滚动页面时任何后台停顿都会立即取消。",
+  "models.performance-and-cache.item4.text": "控制 WebGPU 如何间隔后台和屏幕外扫描，以避免短暂的 100% GPU 风扇飙升。关闭（默认）不限速运行 WebGPU 以获得最高速度；均衡让可见卡片和实时规则沙盒保持全速，同时轻微分散缩略图与屏幕外任务；安静会在批次之间增加额外冷却时间以获得最低风扇噪音。缓存视频、关键词匹配和 CPU (WASM) 模式不会被延迟，滚动页面时任何后台停顿都会立即取消。",
   "models.youtube-requests-privacy.title": "YouTube 请求与隐私",
   "models.youtube-requests-privacy.badge": "隐私",
   "models.youtube-requests-privacy.item0.label": "仅页面数据模式",

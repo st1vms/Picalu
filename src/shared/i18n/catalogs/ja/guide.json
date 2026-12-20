@@ -107,7 +107,7 @@
   "models.performance-and-cache.item3.label": "ハードウェアと FPS（詳細）",
   "models.performance-and-cache.item3.text": "「自動」は利用可能な場合 WebGPU を優先し、起動時に WebGPU デバイスの準備状況とテキスト埋め込み精度を検証したうえで、GPU ドライバーが初期化できない場合や不正確な結果を返した場合は自動的に CPU（WASM）へフォールバックします（CPU 専用端末と WebGPU から WASM へフォールバックした GPU を明確に区別して表示します）。バッテリーを節約するには「視聴動画のフレームサンプリング頻度」を下げ（例: 0.5 FPS）、視覚による視聴一時停止を高速化するには上げて（最大 2.0 FPS）ください。",
   "models.performance-and-cache.item4.label": "GPU バックグラウンド調整",
-  "models.performance-and-cache.item4.text": "WebGPU がバックグラウンドおよび画面外のスキャン間隔を調整し、短時間の 100% GPU ファン急上昇を防ぎます。「バランス」（既定）は表示中のカードとサンドボックスを最高速度に保ちつつ、サムネイルや画面外の処理を穏やかに分散します。「静音」は処理間の冷却時間を増やしてファン音を最小限にします。「オフ」は制限なしで WebGPU を実行します。キャッシュ済み動画、キーワード一致、CPU (WASM) モードは遅延せず、スクロールすると休止は即座に解除されます。",
+  "models.performance-and-cache.item4.text": "WebGPU がバックグラウンドおよび画面外のスキャン間隔を調整し、短時間の 100% GPU ファン急上昇を防ぎます。「オフ」（既定）は制限なしで WebGPU を実行し最高速度を維持します。「バランス」は表示中のカードとサンドボックスを最高速度に保ちつつ、サムネイルや画面外の処理を穏やかに分散します。「静音」は処理間の冷却時間を増やしてファン音を最小限にします。キャッシュ済み動画、キーワード一致、CPU (WASM) モードは遅延せず、スクロールすると休止は即座に解除されます。",
   "models.youtube-requests-privacy.title": "YouTube リクエストとプライバシー",
   "models.youtube-requests-privacy.badge": "プライバシー",
   "models.youtube-requests-privacy.item0.label": "ページデータのみモード",

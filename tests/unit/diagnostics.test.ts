@@ -1060,7 +1060,7 @@ describe('Diagnostic Logging, Sanitization & Privacy-Safe Export', () => {
           youtubeRateLimitBackoffRemainingMs: 45_000,
           pageDataOnlyMode: true,
           lowTrafficMode: true,
-          gpuPacingMode: 'balanced',
+          gpuPacingMode: 'off',
         },
       },
       rules: [],
@@ -1068,8 +1068,8 @@ describe('Diagnostic Logging, Sanitization & Privacy-Safe Export', () => {
       eventsNewestFirst: [],
       saltForTests: 'cap-diag-salt',
     });
-    expect(pageDataBundle.environment.runtimeState?.gpuPacingMode).toBe('balanced');
-    expect(pageDataBundle.environment.settings.gpuPacingMode).toBe('balanced');
+    expect(pageDataBundle.environment.runtimeState?.gpuPacingMode).toBe('off');
+    expect(pageDataBundle.environment.settings.gpuPacingMode).toBe('off');
     expect(
       pageDataBundle.summary.diagnosticHints.some((h) => h.includes('Page-Data-Only mode is enabled'))
     ).toBe(true);

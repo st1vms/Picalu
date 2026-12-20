@@ -548,7 +548,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   lowTrafficMode: true,
   advancedMode: false,
   backendPreference: 'auto',
-  gpuPacingMode: 'balanced',
+  gpuPacingMode: 'off',
   watchSampleFps: 0.5,
   maxLogEntries: 1000,
   maxCachedVideos: 5000,

@@ -315,7 +315,7 @@ export const DASHBOARD_TAB_GUIDES: Record<DashboardTabKey, TabGuideSpec> = {
           },
           {
             label: 'GPU Background Pacing',
-            text: 'Controls how WebGPU spaces out background and off-screen scans to prevent brief 100% GPU fan spikes. Balanced (default) keeps visible cards and Live Rule Sandbox at full speed while gently spacing thumbnail and off-screen bursts; Quiet adds extra cooldown between bursts for the lowest fan noise; Off runs WebGPU unthrottled. Cached videos, keyword matches, and CPU (WASM) mode are never delayed, and any background pause cancels immediately when you scroll.',
+            text: 'Controls how WebGPU spaces out background and off-screen scans to prevent brief 100% GPU fan spikes. Off (default) runs WebGPU unthrottled for maximum speed; Balanced keeps visible cards and Live Rule Sandbox at full speed while gently spacing thumbnail and off-screen bursts; Quiet adds extra cooldown between bursts for the lowest fan noise. Cached videos, keyword matches, and CPU (WASM) mode are never delayed, and any background pause cancels immediately when you scroll.',
           },
         ],
       },
