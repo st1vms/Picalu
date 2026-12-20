@@ -30,7 +30,8 @@ export const NOTICE_URL = `${REPO_URL}/blob/main/NOTICE`;
 export const CONTRIBUTING_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`;
 export const LOCAL_PRIVACY_PAGE_HREF = './privacy.html';
 export const DISCORD_URL = 'https://discord.gg/uF9PNcqjQe';
-export const CHROME_WEB_STORE_URL: string | null = null as string | null;
+export const CHROME_WEB_STORE_URL: string | null =
+  'https://chromewebstore.google.com/detail/picalu/aidkpimhkelbmjjglcdobflddfcckkbe';
 
 export type SimRuleMode = 'highlight' | 'hide' | 'builtin';
 

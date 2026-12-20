@@ -124,23 +124,27 @@ describe('Picalu Landing Page & Gated Deployment', () => {
       'https://st1vms.github.io/Picalu/'
     );
 
-    // Get for Chrome placeholder buttons in Navbar, Hero (#top), and Install (#install)
-    const navChromeBtns = Array.from(container.querySelectorAll('header.navbar button')).filter(
-      (b) => b.textContent?.includes('Get for Chrome')
+    // Get for Chrome links in Navbar, Hero (#top), and Install (#install)
+    const expectedCwsUrl =
+      'https://chromewebstore.google.com/detail/picalu/aidkpimhkelbmjjglcdobflddfcckkbe';
+    const navChromeLinks = Array.from(container.querySelectorAll('header.navbar a')).filter((a) =>
+      a.textContent?.includes('Get for Chrome')
     );
-    const heroChromeBtns = Array.from(container.querySelectorAll('#top button')).filter((b) =>
-      b.textContent?.includes('Get for Chrome')
+    const heroChromeLinks = Array.from(container.querySelectorAll('#top a')).filter((a) =>
+      a.textContent?.includes('Get for Chrome')
     );
-    const installChromeBtns = Array.from(container.querySelectorAll('#install button')).filter(
-      (b) => b.textContent?.includes('Get for Chrome')
+    const installChromeLinks = Array.from(container.querySelectorAll('#install a')).filter((a) =>
+      a.textContent?.includes('Get for Chrome')
     );
-    expect(navChromeBtns.length).toBeGreaterThanOrEqual(1);
-    expect(heroChromeBtns).toHaveLength(1);
-    expect(installChromeBtns).toHaveLength(1);
-    for (const btn of [...navChromeBtns, ...heroChromeBtns, ...installChromeBtns]) {
-      expect(btn.getAttribute('aria-disabled')).toBe('true');
-      expect(btn.getAttribute('href')).toBeNull();
-      const svgMarkup = btn.querySelector('svg')?.innerHTML ?? '';
+    expect(navChromeLinks.length).toBeGreaterThanOrEqual(1);
+    expect(heroChromeLinks).toHaveLength(1);
+    expect(installChromeLinks).toHaveLength(1);
+    for (const link of [...navChromeLinks, ...heroChromeLinks, ...installChromeLinks]) {
+      expect(link.getAttribute('href')).toBe(expectedCwsUrl);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.getAttribute('aria-disabled')).toBeNull();
+      const svgMarkup = link.querySelector('svg')?.innerHTML ?? '';
       expect(svgMarkup).toContain('#EA4335');
       expect(svgMarkup).toContain('#FBBC05');
       expect(svgMarkup).toContain('#34A853');
