@@ -114,6 +114,10 @@ describe('Picalu Landing Page & Gated Deployment', () => {
     const readmeContent = readWorkspaceFile('README.md');
     expect(readmeContent).toContain('https://discord.gg/uF9PNcqjQe');
     expect(readmeContent).toContain('https://picalu.app/');
+    expect(readmeContent).toContain(
+      'https://chromewebstore.google.com/detail/picalu/aidkpimhkelbmjjglcdobflddfcckkbe'
+    );
+    expect(readmeContent).toContain('### Option 1: Install from the Chrome Web Store');
     expect(readmeContent).not.toContain('https://st1vms.github.io/Picalu/');
     expect(readWorkspaceFile('scripts/build-website.mjs')).toContain('https://picalu.app/');
     expect(readWorkspaceFile('scripts/build-website.mjs')).not.toContain(

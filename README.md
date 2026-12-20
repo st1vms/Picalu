@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <a href="https://chromewebstore.google.com/detail/picalu/aidkpimhkelbmjjglcdobflddfcckkbe">
+    <img src="https://img.shields.io/badge/Get%20for%20Chrome-Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Get for Chrome" />
+  </a>
+  &nbsp;
   <a href="https://picalu.app/">
     <img src="https://img.shields.io/badge/Visit%20Website-Picalu-0284c7?style=for-the-badge" alt="Visit Website" />
   </a>
@@ -56,11 +60,21 @@
 
 ## Installation
 
-### Option 1: Install a Prebuilt Release (Recommended)
+### Option 1: Install from the Chrome Web Store (Recommended)
+
+Install Picalu directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/picalu/aidkpimhkelbmjjglcdobflddfcckkbe) for automatic updates. Starts in instant Basic keyword mode (`0 MB` extra download); optional Smart AI packs can be enabled anytime in-app.
+
+**Steps:**
+
+1. Open the [Picalu Chrome Web Store listing](https://chromewebstore.google.com/detail/picalu/aidkpimhkelbmjjglcdobflddfcckkbe) in Chrome (or another Chromium browser supporting Chrome Web Store installs, such as Edge, Brave, Vivaldi, or Opera).
+2. Click **Add to Chrome** (or your browser's install button).
+3. Click **Agree and continue** on the welcome screen that opens, then open YouTube.
+
+### Option 2: Install a Prebuilt Release (Manual / Offline AI)
 
 Download a ready-to-use package from [GitHub Releases](https://github.com/st1vms/Picalu/releases):
 
-* **`picalu-cws` (Recommended):** Small download. Starts in Basic keyword mode; you can download Smart AI packs later inside Picalu.
+* **`picalu-cws` (Slim):** Small download. Starts in Basic keyword mode; you can download Smart AI packs later inside Picalu.
 * **`picalu-bundled` (Offline AI):** Larger download with Smart AI models already built in (no Hugging Face downloads).
 
 **Steps:**
@@ -71,7 +85,7 @@ Download a ready-to-use package from [GitHub Releases](https://github.com/st1vms
 4. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
 5. Click **Agree and continue** on the welcome screen that opens, then open YouTube.
 
-### Option 2: Build from Source (Developers)
+### Option 3: Build from Source (Developers)
 
 Requires **Git** and **Node.js 22+**.
 
@@ -93,7 +107,7 @@ Then build the flavor you want:
   npm run build:bundled
   ```
 
-Load the generated folder from `dist/` using Steps 2–5 above. *(Maintainers on macOS/Linux with `zip` installed can run `npm run package:cws` or `npm run package:bundled` to also produce `.zip` archives.)*
+Load the generated folder from `dist/` using Steps 2–5 of Option 2 above. *(Maintainers on macOS/Linux with `zip` installed can run `npm run package:cws` or `npm run package:bundled` to also produce `.zip` archives.)*
 
 ## Testing & Verification
 
