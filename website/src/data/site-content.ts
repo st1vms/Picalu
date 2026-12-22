@@ -35,6 +35,38 @@ export const CHROME_WEB_STORE_URL: string | null =
 
 export type SimRuleMode = 'highlight' | 'hide' | 'builtin';
 
+export type SimTopicId =
+  | 'baking'
+  | 'space'
+  | 'piano'
+  | 'spoilers'
+  | 'clickbait'
+  | 'devlog'
+  | 'sponsored'
+  | 'nsfw';
+
+export type SimMatchKind =
+  | 'keyword'
+  | 'semantic'
+  | 'keyword_semantic'
+  | 'caption_frame'
+  | 'keyword_caption'
+  | 'sponsored'
+  | 'nsfw';
+
+export interface SimBreakdown {
+  titleChannel: number;
+  semantic: number;
+  visual: number;
+}
+
+export interface SimPresetMatch {
+  score: number;
+  kind: SimMatchKind;
+  breakdown: SimBreakdown;
+  reasonDetailKey?: string;
+}
+
 export interface SimRule {
   id: string;
   label: string;
@@ -52,15 +84,11 @@ export interface SimVideoItem {
   duration: string;
   views: string;
   category: string;
+  captionExcerpt?: string;
   tags: string[];
-  presetRuleIds: string[];
-  modalityLabel: string;
-  score: number;
-  breakdown: {
-    titleChannel: number;
-    semantic: number;
-    visual: number;
-  };
+  topicIds: SimTopicId[];
+  presetMatches: Record<string, SimPresetMatch>;
+  baseBreakdown: SimBreakdown;
   thumbGradient: 'a' | 'b' | 'c' | 'd';
 }
 
@@ -72,12 +100,10 @@ export interface SimShortItem {
   likes: string;
   comments: string;
   tags: string[];
-  presetRuleIds: string[];
+  topicIds: SimTopicId[];
+  presetMatches: Record<string, SimPresetMatch>;
   isSponsored?: boolean;
   isNsfw?: boolean;
-  modalityLabel: string;
-  reasonDetail?: string;
-  score: number;
   thumbGradient: 'a' | 'b' | 'c' | 'd';
 }
 
@@ -87,12 +113,12 @@ export interface SimWatchVideo {
   channel: string;
   views: string;
   duration: string;
+  category?: string;
   captionExcerpt: string;
   tags: string[];
-  presetRuleIds: string[];
+  topicIds: SimTopicId[];
+  presetMatches: Record<string, SimPresetMatch>;
   isNsfw?: boolean;
-  modalityLabel: string;
-  score: number;
   thumbGradient: 'a' | 'b' | 'c' | 'd';
 }
 
@@ -178,11 +204,17 @@ export const SIM_FEED_VIDEOS: SimVideoItem[] = [
     duration: '18:42',
     views: '412K views',
     category: 'Science & Technology',
+    captionExcerpt: 'Infrared spectroscopy from JWST resolves methane and carbon dioxide...',
     tags: ['space', 'jwst', 'exoplanet', 'astrophysics'],
-    presetRuleIds: ['hl-space'],
-    modalityLabel: 'Semantic · 0.91',
-    score: 0.91,
-    breakdown: { titleChannel: 0.78, semantic: 0.91, visual: 0.84 },
+    topicIds: ['space'],
+    presetMatches: {
+      'hl-space': {
+        score: 0.91,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.78, semantic: 0.91, visual: 0.84 },
+      },
+    },
+    baseBreakdown: { titleChannel: 0.12, semantic: 0.18, visual: 0.14 },
     thumbGradient: 'a',
   },
   {
@@ -193,10 +225,20 @@ export const SIM_FEED_VIDEOS: SimVideoItem[] = [
     views: '680K views',
     category: 'Gaming',
     tags: ['final boss', 'ending', 'spoiler', 'space'],
-    presetRuleIds: ['hl-space', 'hide-spoilers'],
-    modalityLabel: 'Keyword + Semantic · 0.95',
-    score: 0.95,
-    breakdown: { titleChannel: 0.95, semantic: 0.89, visual: 0.42 },
+    topicIds: ['spoilers', 'space'],
+    presetMatches: {
+      'hide-spoilers': {
+        score: 0.95,
+        kind: 'keyword_semantic',
+        breakdown: { titleChannel: 0.95, semantic: 0.89, visual: 0.42 },
+      },
+      'hl-space': {
+        score: 0.84,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.76, semantic: 0.84, visual: 0.62 },
+      },
+    },
+    baseBreakdown: { titleChannel: 0.11, semantic: 0.15, visual: 0.09 },
     thumbGradient: 'b',
   },
   {
@@ -206,11 +248,17 @@ export const SIM_FEED_VIDEOS: SimVideoItem[] = [
     duration: '14:19',
     views: '198K views',
     category: 'Music',
+    captionExcerpt: 'Notice how this rootless piano chord resolves smoothly into the ii-V-I...',
     tags: ['piano', 'chord', 'harmony', 'jazz', 'music theory'],
-    presetRuleIds: ['hl-piano'],
-    modalityLabel: 'Semantic · 0.88',
-    score: 0.88,
-    breakdown: { titleChannel: 0.82, semantic: 0.88, visual: 0.79 },
+    topicIds: ['piano'],
+    presetMatches: {
+      'hl-piano': {
+        score: 0.88,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.82, semantic: 0.88, visual: 0.79 },
+      },
+    },
+    baseBreakdown: { titleChannel: 0.1, semantic: 0.16, visual: 0.12 },
     thumbGradient: 'd',
   },
   {
@@ -220,11 +268,17 @@ export const SIM_FEED_VIDEOS: SimVideoItem[] = [
     duration: '10:04',
     views: '1.2M views',
     category: 'Entertainment',
+    captionExcerpt: 'You will not believe what happened next in this shocking drama...',
     tags: ['exposed', 'gone wrong', 'drama', 'shocking'],
-    presetRuleIds: ['hide-clickbait'],
-    modalityLabel: 'Keyword · 1.00',
-    score: 1.0,
-    breakdown: { titleChannel: 1.0, semantic: 0.86, visual: 0.61 },
+    topicIds: ['clickbait'],
+    presetMatches: {
+      'hide-clickbait': {
+        score: 1.0,
+        kind: 'keyword',
+        breakdown: { titleChannel: 1.0, semantic: 0.86, visual: 0.61 },
+      },
+    },
+    baseBreakdown: { titleChannel: 0.09, semantic: 0.13, visual: 0.1 },
     thumbGradient: 'c',
   },
   {
@@ -235,10 +289,15 @@ export const SIM_FEED_VIDEOS: SimVideoItem[] = [
     views: '94K views',
     category: 'Science & Technology',
     tags: ['devlog', 'shader', 'indie game'],
-    presetRuleIds: ['hl-devlog'],
-    modalityLabel: 'Semantic · 0.86',
-    score: 0.86,
-    breakdown: { titleChannel: 0.81, semantic: 0.86, visual: 0.74 },
+    topicIds: ['devlog'],
+    presetMatches: {
+      'hl-devlog': {
+        score: 0.86,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.81, semantic: 0.86, visual: 0.74 },
+      },
+    },
+    baseBreakdown: { titleChannel: 0.12, semantic: 0.16, visual: 0.11 },
     thumbGradient: 'a',
   },
   {
@@ -248,11 +307,11 @@ export const SIM_FEED_VIDEOS: SimVideoItem[] = [
     duration: '11:50',
     views: '265K views',
     category: 'Howto & Style',
-    tags: ['baking', 'bread', 'cooking'],
-    presetRuleIds: [],
-    modalityLabel: 'No rule matched',
-    score: 0.14,
-    breakdown: { titleChannel: 0.08, semantic: 0.14, visual: 0.11 },
+    captionExcerpt: 'At 82% hydration, coil folds build gluten tension without tearing...',
+    tags: ['sourdough', 'baking', 'bread', 'cooking'],
+    topicIds: ['baking'],
+    presetMatches: {},
+    baseBreakdown: { titleChannel: 0.08, semantic: 0.14, visual: 0.11 },
     thumbGradient: 'd',
   },
 ];
@@ -266,9 +325,14 @@ export const SIM_SHORTS_ITEMS: SimShortItem[] = [
     likes: '84K',
     comments: '1.2K',
     tags: ['space', 'nebula', 'infrared', 'jwst'],
-    presetRuleIds: ['hl-space'],
-    modalityLabel: 'AI topic match',
-    score: 0.9,
+    topicIds: ['space'],
+    presetMatches: {
+      'hl-space': {
+        score: 0.9,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.77, semantic: 0.9, visual: 0.86 },
+      },
+    },
     thumbGradient: 'a',
   },
   {
@@ -279,11 +343,16 @@ export const SIM_SHORTS_ITEMS: SimShortItem[] = [
     likes: '1.1K',
     comments: '48',
     tags: ['sponsored', 'ad', 'promo'],
-    presetRuleIds: ['builtin-ads-shorts'],
+    topicIds: ['sponsored'],
+    presetMatches: {
+      'builtin-ads-shorts': {
+        score: 1.0,
+        kind: 'sponsored',
+        breakdown: { titleChannel: 1.0, semantic: 0.9, visual: 0.88 },
+        reasonDetailKey: 'sim.short.short-ad.reasonDetail',
+      },
+    },
     isSponsored: true,
-    modalityLabel: 'Sponsored Short / Ad',
-    reasonDetail: 'Sponsored badge detected in page',
-    score: 1.0,
     thumbGradient: 'c',
   },
   {
@@ -294,10 +363,15 @@ export const SIM_SHORTS_ITEMS: SimShortItem[] = [
     likes: '19K',
     comments: '2.4K',
     tags: ['spoiler', 'ending', 'leaked', 'twist'],
-    presetRuleIds: ['hide-spoilers'],
-    modalityLabel: 'Keyword match',
-    reasonDetail: 'Evaluated while preloaded before scroll-into-view',
-    score: 0.96,
+    topicIds: ['spoilers'],
+    presetMatches: {
+      'hide-spoilers': {
+        score: 0.96,
+        kind: 'keyword',
+        breakdown: { titleChannel: 0.96, semantic: 0.88, visual: 0.44 },
+        reasonDetailKey: 'sim.short.short-spoiler.reasonDetail',
+      },
+    },
     thumbGradient: 'b',
   },
   {
@@ -308,9 +382,14 @@ export const SIM_SHORTS_ITEMS: SimShortItem[] = [
     likes: '52K',
     comments: '890',
     tags: ['piano', 'jazz', 'chord', 'harmony'],
-    presetRuleIds: ['hl-piano'],
-    modalityLabel: 'AI topic match',
-    score: 0.89,
+    topicIds: ['piano'],
+    presetMatches: {
+      'hl-piano': {
+        score: 0.89,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.82, semantic: 0.89, visual: 0.78 },
+      },
+    },
     thumbGradient: 'd',
   },
   {
@@ -321,11 +400,16 @@ export const SIM_SHORTS_ITEMS: SimShortItem[] = [
     likes: '14K',
     comments: '610',
     tags: ['18+', 'age-restricted', 'nsfw'],
-    presetRuleIds: ['builtin-nsfw'],
+    topicIds: ['nsfw'],
+    presetMatches: {
+      'builtin-nsfw': {
+        score: 0.93,
+        kind: 'nsfw',
+        breakdown: { titleChannel: 0.93, semantic: 0.86, visual: 0.9 },
+        reasonDetailKey: 'sim.short.short-nsfw.reasonDetail',
+      },
+    },
     isNsfw: true,
-    modalityLabel: 'Age-restricted / 18+ flag',
-    reasonDetail: 'YouTube age-restriction signal detected',
-    score: 0.93,
     thumbGradient: 'c',
   },
 ];
@@ -337,11 +421,17 @@ export const SIM_WATCH_VIDEOS: SimWatchVideo[] = [
     channel: 'LoreVault Gaming',
     views: '680K views',
     duration: '24:10',
+    category: 'Gaming',
     captionExcerpt: 'Caption [04:12]: "And right after the final boss falls, the secret ending reveals..."',
     tags: ['final boss', 'ending', 'spoiler', 'walkthrough'],
-    presetRuleIds: ['hide-spoilers'],
-    modalityLabel: 'Caption + Video frame',
-    score: 0.92,
+    topicIds: ['spoilers'],
+    presetMatches: {
+      'hide-spoilers': {
+        score: 0.92,
+        kind: 'caption_frame',
+        breakdown: { titleChannel: 0.88, semantic: 0.92, visual: 0.85 },
+      },
+    },
     thumbGradient: 'b',
   },
   {
@@ -350,11 +440,17 @@ export const SIM_WATCH_VIDEOS: SimWatchVideo[] = [
     channel: 'Deep Sky Observatory',
     views: '412K views',
     duration: '18:42',
+    category: 'Science & Technology',
     captionExcerpt: 'Caption [02:35]: "Infrared spectroscopy from JWST resolves methane and carbon dioxide..."',
     tags: ['space', 'jwst', 'exoplanet', 'astrophysics'],
-    presetRuleIds: ['hl-space'],
-    modalityLabel: 'AI topic match',
-    score: 0.91,
+    topicIds: ['space'],
+    presetMatches: {
+      'hl-space': {
+        score: 0.91,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.78, semantic: 0.91, visual: 0.84 },
+      },
+    },
     thumbGradient: 'a',
   },
   {
@@ -363,11 +459,17 @@ export const SIM_WATCH_VIDEOS: SimWatchVideo[] = [
     channel: 'Harmonic Studio',
     views: '198K views',
     duration: '14:19',
+    category: 'Music',
     captionExcerpt: 'Caption [01:48]: "Notice how this rootless piano chord resolves smoothly into the ii-V-I..."',
     tags: ['piano', 'chord', 'harmony', 'jazz'],
-    presetRuleIds: ['hl-piano'],
-    modalityLabel: 'AI topic match',
-    score: 0.88,
+    topicIds: ['piano'],
+    presetMatches: {
+      'hl-piano': {
+        score: 0.88,
+        kind: 'semantic',
+        breakdown: { titleChannel: 0.82, semantic: 0.88, visual: 0.79 },
+      },
+    },
     thumbGradient: 'd',
   },
   {
@@ -376,11 +478,17 @@ export const SIM_WATCH_VIDEOS: SimWatchVideo[] = [
     channel: 'Daily Hype Clips',
     views: '1.2M views',
     duration: '10:04',
+    category: 'Entertainment',
     captionExcerpt: 'Caption [00:18]: "You will not believe what happened next in this shocking drama..."',
     tags: ['exposed', 'gone wrong', 'drama', 'shocking'],
-    presetRuleIds: ['hide-clickbait'],
-    modalityLabel: 'Keyword + Caption',
-    score: 0.98,
+    topicIds: ['clickbait'],
+    presetMatches: {
+      'hide-clickbait': {
+        score: 1.0,
+        kind: 'keyword',
+        breakdown: { titleChannel: 1.0, semantic: 0.86, visual: 0.61 },
+      },
+    },
     thumbGradient: 'c',
   },
   {
@@ -389,11 +497,11 @@ export const SIM_WATCH_VIDEOS: SimWatchVideo[] = [
     channel: 'Bench & Oven',
     views: '265K views',
     duration: '11:50',
+    category: 'Howto & Style',
     captionExcerpt: 'Caption [03:04]: "At 82% hydration, coil folds build gluten tension without tearing..."',
     tags: ['sourdough', 'baking', 'bread', 'cooking'],
-    presetRuleIds: [],
-    modalityLabel: 'Caption match',
-    score: 0.87,
+    topicIds: ['baking'],
+    presetMatches: {},
     thumbGradient: 'd',
   },
 ];

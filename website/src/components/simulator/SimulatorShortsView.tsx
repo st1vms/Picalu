@@ -2,6 +2,7 @@ import React from 'react';
 import { SIM_SHORTS_ITEMS, type SimRule } from '../../data/site-content';
 import { useWebsiteI18n } from '../../useWebsiteI18n';
 import { EyeOffIcon, PlayIcon } from '../Icons';
+import { formatSimScore, getModalityLabelKey } from './simulator-scoring';
 import type { EvaluatedShort } from './simulator-types';
 
 interface SimulatorShortsViewProps {
@@ -110,22 +111,22 @@ export function SimulatorShortsView({
             <article
               className={`yt-shorts-reel-frame accent-${currentShort.short.thumbGradient}${currentShort.isHighlighted ? ' is-highlighted' : ''}${currentShortRevealed ? ' is-revealed-blocked' : ''}`}
             >
-              {currentShort.isHighlighted && currentShort.highlightRule && (
+              {currentShort.isHighlighted && currentShort.highlightMatch && (
                 <div className="yt-shorts-highlight-pills">
                   <span className="pill pill-accent">
-                    {Math.round(currentShort.short.score * 100)}% ·{' '}
-                    {getRuleLabel(currentShort.highlightRule)}
+                    {formatSimScore(currentShort.highlightMatch.score)} ·{' '}
+                    {getRuleLabel(currentShort.highlightMatch.rule)}
                   </span>
                 </div>
               )}
 
-              {currentShortRevealed && currentShort.hideRule && (
+              {currentShortRevealed && currentShort.hideMatch && (
                 <>
                   <div className="yt-shorts-highlight-pills">
                     <span className="pill pill-hide">
-                      {currentShort.short.isSponsored
-                        ? t('sim.adPill', { label: getRuleLabel(currentShort.hideRule) })
-                        : `${Math.round(currentShort.short.score * 100)}% · ${getRuleLabel(currentShort.hideRule)}`}
+                      {currentShort.hideMatch.kind === 'sponsored'
+                        ? t('sim.adPill', { label: getRuleLabel(currentShort.hideMatch.rule) })
+                        : `${formatSimScore(currentShort.hideMatch.score)} · ${getRuleLabel(currentShort.hideMatch.rule)}`}
                     </span>
                   </div>
                   <button
@@ -138,24 +139,28 @@ export function SimulatorShortsView({
                 </>
               )}
 
-              {showCurrentShortMask && currentShort.hideRule && (
+              {showCurrentShortMask && currentShort.hideMatch && (
                 <div className="hatched-mask-overlay yt-shorts-mask-overlay">
                   <div className="yt-shorts-mask-card">
                     <EyeOffIcon size={24} />
                     <span className="pill pill-hide">
-                      {currentShort.short.isSponsored ? t('sim.adHidden') : t('sim.hidden')}
+                      {currentShort.hideMatch.kind === 'sponsored'
+                        ? t('sim.adHidden')
+                        : t('sim.hidden')}
                     </span>
                     <div className="mask-rule-name">
                       {t('sim.blockedByRule', {
-                        label: getRuleLabel(currentShort.hideRule),
+                        label: getRuleLabel(currentShort.hideMatch.rule),
                       })}
-                      {!currentShort.short.isSponsored &&
-                        ` ${t('sim.blockedMatchPct', { pct: Math.round(currentShort.short.score * 100) })}`}
+                      {currentShort.hideMatch.kind !== 'sponsored' &&
+                        ` ${t('sim.blockedMatchScore', {
+                          score: formatSimScore(currentShort.hideMatch.score),
+                        })}`}
                     </div>
                     <div className="mask-reason">
-                      {t(`sim.short.${currentShort.short.id}.modality`)}
-                      {currentShort.short.reasonDetail
-                        ? ` · ${t(`sim.short.${currentShort.short.id}.reasonDetail`)}`
+                      {t(getModalityLabelKey(currentShort.hideMatch.kind))}
+                      {currentShort.hideMatch.reasonDetailKey
+                        ? ` · ${t(currentShort.hideMatch.reasonDetailKey)}`
                         : ''}
                     </div>
                     {currentShort.hasConflict && (
@@ -350,10 +355,10 @@ export function SimulatorShortsView({
                                       : t('sim.statusAhead')}
                               </span>
                             </span>
-                            {q.highlightRule && (
+                            {q.highlightMatch && (
                               <span className="pill pill-accent" style={{ fontSize: 10 }}>
-                                {Math.round(q.short.score * 100)}% ·{' '}
-                                {getRuleLabel(q.highlightRule)}
+                                {formatSimScore(q.highlightMatch.score)} ·{' '}
+                                {getRuleLabel(q.highlightMatch.rule)}
                               </span>
                             )}
                           </span>

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import packageJson from '../../package.json';
 import {
   GEMMA_REQUIRED_NOTICE,
@@ -226,7 +226,10 @@ describe('Picalu Landing Page & Gated Deployment', () => {
     expect(shelf?.textContent).not.toContain('Final Boss & Secret Ending Explained');
     expect(container.textContent).toContain('Filter overrides Highlight');
 
-    // Add custom Hide keyword for "sourdough" -> masks Sourdough card
+    expect(container.textContent).toContain('Threshold: 0.70 · Balanced');
+    expect(container.textContent).toContain('Scripted browser demo');
+
+    // Add custom Hide keyword for "sourdough" -> masks Sourdough card with Keyword · 1.00 (never "No rule matched")
     const input = container.querySelector('input[aria-label="Custom rule keyword"]') as HTMLInputElement;
     const form = input.closest('form') as HTMLFormElement;
     await act(async () => {
@@ -238,7 +241,25 @@ describe('Picalu Landing Page & Gated Deployment', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
 
-    expect(container.textContent).toContain('Hidden by sourdough');
+    const sourdoughCard = Array.from(container.querySelectorAll('#demo .sim-video-card')).find((c) =>
+      c.textContent?.includes('Sourdough Hydration Experiments')
+    );
+    expect(sourdoughCard).toBeDefined();
+    expect(sourdoughCard?.textContent).toContain('Hidden by sourdough');
+    expect(sourdoughCard?.textContent).toContain('Keyword · 1.00');
+    expect(sourdoughCard?.textContent).not.toContain('No rule matched');
+
+    // Inspect score reflects the matched custom rule instead of stale baseline scores
+    const inspectBtn = Array.from(sourdoughCard!.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Inspect score'
+    ) as HTMLButtonElement;
+    expect(inspectBtn).toBeDefined();
+    await act(async () => {
+      inspectBtn.click();
+    });
+    expect(sourdoughCard?.querySelector('.breakdown-drawer')?.textContent).toContain(
+      'Title/Channel: 1.00'
+    );
 
     // Click Reveal anyway on one masked card, verify "Hide again" and "Hide all revealed", then hide back
     const maskedBefore = container.querySelectorAll('#demo .hatched-mask-overlay').length;
@@ -349,11 +370,12 @@ describe('Picalu Landing Page & Gated Deployment', () => {
     expect(container.querySelector('#demo .yt-watch-overlay')).toBeNull();
     expect(container.textContent).toContain('Re-enable guard');
 
-    // Reveal the custom-rule-masked Sourdough item in Up Next and select it -> Watch triggers custom rule "sourdough"
+    // Reveal the custom-rule-masked Sourdough item in Up Next and select it -> Watch triggers custom rule "sourdough" with matching 1.00 score
     const sourdoughMask = Array.from(container.querySelectorAll('#demo .yt-upnext-card.is-masked')).find(
       (c) => c.textContent?.includes('Hidden: sourdough')
     );
     expect(sourdoughMask).toBeDefined();
+    expect(sourdoughMask?.textContent).toContain('Keyword · 1.00');
     const sourdoughRevealBtn = sourdoughMask?.querySelector('.reveal-btn') as HTMLButtonElement;
     await act(async () => {
       sourdoughRevealBtn.click();
@@ -367,6 +389,134 @@ describe('Picalu Landing Page & Gated Deployment', () => {
     });
     expect(container.querySelector('#demo .yt-watch-overlay')).not.toBeNull();
     expect(container.textContent).toContain('Paused by rule: sourdough');
+    expect(container.querySelector('#demo .yt-watch-overlay')?.textContent).toContain('1.00 · sourdough');
+    expect(container.querySelector('#demo .yt-watch-overlay')?.textContent).toContain('Keyword (1.00 score)');
+  });
+
+  it('computes one consistent score per (video, rule) above threshold 0.70 across tabs and supports multilingual rules', async () => {
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(React.createElement(LandingApp, { theme: 'dark', onToggleTheme: () => {} }));
+    });
+
+    const addCustomRule = async (keyword: string, mode: 'hide' | 'highlight') => {
+      const modeBtn = Array.from(
+        container.querySelectorAll<HTMLButtonElement>('#demo .mode-select button')
+      ).find((b) => b.textContent === (mode === 'highlight' ? 'Highlight' : 'Hide'));
+      expect(modeBtn).toBeDefined();
+      await act(async () => {
+        modeBtn!.click();
+      });
+
+      const input = container.querySelector(
+        'input[aria-label="Custom rule keyword"]'
+      ) as HTMLInputElement;
+      const form = input.closest('form') as HTMLFormElement;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        setter?.call(input, keyword);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => {
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+    };
+
+    // Unrelated keyword stays below 0.70 threshold and does NOT highlight Sourdough
+    await addCustomRule('basketball', 'highlight');
+    expect(container.querySelector('#demo .shelf-box')?.textContent).not.toContain(
+      'Sourdough Hydration Experiments'
+    );
+
+    // Highlight rule "bread" scores 0.87 consistently on Home Feed and Watch Monitor
+    await addCustomRule('bread', 'highlight');
+    const feedShelf = container.querySelector('#demo .shelf-box');
+    expect(feedShelf?.textContent).toContain('Sourdough Hydration Experiments');
+    expect(feedShelf?.textContent).toContain('bread · 0.87');
+    expect(feedShelf?.textContent).not.toContain('0.14');
+
+    const tabs = Array.from(container.querySelectorAll('#demo [role="tab"]')) as HTMLButtonElement[];
+    const feedTab = tabs.find((t) => t.textContent === 'Home Feed')!;
+    const watchTab = tabs.find((t) => t.textContent === 'Watch Monitor')!;
+    await act(async () => {
+      watchTab.click();
+    });
+    const upNextShelf = container.querySelector('#demo .yt-upnext-shelf');
+    expect(upNextShelf?.textContent).toContain('Sourdough Hydration Experiments');
+    expect(upNextShelf?.textContent).toContain('0.87 · bread');
+
+    // Remove "bread" and test French ("pain"), German ("Brot"), Spanish ("pan"), and Japanese ("パン")
+    await act(async () => {
+      feedTab.click();
+    });
+    const removeBread = container.querySelector(
+      '#demo button[aria-label="Remove custom rule bread"]'
+    ) as HTMLButtonElement;
+    await act(async () => {
+      removeBread.click();
+    });
+
+    for (const term of ['pain', 'Brot', 'pan', 'パン']) {
+      await addCustomRule(term, 'highlight');
+      const shelf = container.querySelector('#demo .shelf-box');
+      expect(shelf?.textContent, `Expected "${term}" to highlight Sourdough`).toContain(
+        'Sourdough Hydration Experiments'
+      );
+      expect(shelf?.textContent, `Expected "${term}" score 0.87`).toContain(`${term} · 0.87`);
+
+      // Verify short terms like "pan" don't false-match unrelated cards
+      const shelfCards = Array.from(shelf?.querySelectorAll('.sim-video-card') ?? []);
+      const nonSourdoughMatchedByTerm = shelfCards.filter(
+        (card) =>
+          !card.textContent?.includes('Sourdough Hydration Experiments') &&
+          card.textContent?.includes(`${term} ·`)
+      );
+      expect(nonSourdoughMatchedByTerm, `Unexpected false match for "${term}"`).toHaveLength(0);
+
+      const removeBtn = container.querySelector(
+        `#demo button[aria-label="Remove custom rule ${term}"]`
+      ) as HTMLButtonElement;
+      await act(async () => {
+        removeBtn.click();
+      });
+    }
+  });
+
+  it('supports mobile hero desktop-only note with working Copy link button and responsive CTA swap', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(React.createElement(LandingApp, { theme: 'dark', onToggleTheme: () => {} }));
+    });
+
+    // Redundant "Get Picalu" button is removed from Hero
+    const heroButtons = Array.from(container.querySelectorAll('#top .hero-ctas a')).map((a) =>
+      a.textContent?.trim()
+    );
+    expect(heroButtons).toEqual(['Get for Chrome', 'Try Live Simulator', 'Source Code']);
+
+    const mobileNote = container.querySelector('#top .hero-mobile-note');
+    expect(mobileNote).not.toBeNull();
+    expect(mobileNote?.textContent).toContain('Desktop Chromium only');
+
+    const copyBtn = mobileNote!.querySelector('.hero-copy-link-btn') as HTMLButtonElement;
+    expect(copyBtn.textContent).toContain('Copy link');
+    await act(async () => {
+      copyBtn.click();
+    });
+    expect(writeTextMock).toHaveBeenCalledTimes(1);
+    expect(writeTextMock.mock.calls[0][0]).toMatch(/^https?:\/\/.+/);
+    expect(copyBtn.textContent).toContain('Link copied!');
+
+    // Verify phone-width CSS hides hero Chrome CTA, promotes Simulator CTA, and shows mobile note
+    const css = readResolvedCss('website/src/styles/landing.css');
+    expect(css).toMatch(/\.hero-cta-chrome\s*\{\s*display:\s*none;/);
+    expect(css).toMatch(/\.hero-mobile-note\s*\{[^}]*display:\s*flex;/);
   });
 
   it('switches Smart AI model packs with accurate catalog sizes', async () => {
@@ -626,7 +776,7 @@ describe('Picalu Landing Page & Gated Deployment', () => {
     expect(buildWebsiteScript).toContain("path.join(OUT_DIR, 'favicon.ico')");
   });
 
-  it('renders user-friendly installation requirements, 5 steps, and source build commands without npm run icons', async () => {
+  it('leads #install with Chrome Web Store as Recommended and folds manual ZIP and source builds into a collapsed section', async () => {
     root = createRoot(container);
     await act(async () => {
       root?.render(React.createElement(LandingApp, { theme: 'dark', onToggleTheme: () => {} }));
@@ -642,28 +792,48 @@ describe('Picalu Landing Page & Gated Deployment', () => {
     expect(reqText).toContain('209–796 MB');
     expect(reqText).toContain('Node.js 22+');
 
-    const steps = Array.from(installSection!.querySelectorAll('.step-list li'));
-    expect(steps).toHaveLength(5);
-    const stepsText = steps.map((el) => el.textContent ?? '').join(' ');
+    // Featured primary card leads with Chrome Web Store as Recommended
+    const featuredCard = installSection!.querySelector('.install-card-featured');
+    expect(featuredCard).not.toBeNull();
+    expect(featuredCard?.textContent).toContain('Install from the Chrome Web Store');
+    expect(featuredCard?.textContent).toContain('Recommended');
+    expect(featuredCard?.querySelectorAll('.install-cws-steps li')).toHaveLength(3);
+    expect(featuredCard?.querySelector('a')?.textContent).toContain('Get for Chrome');
+
+    // Manual ZIP + Developer mode and Build from Source are collapsed by default in <details>
+    const advancedDetails = installSection!.querySelector(
+      'details.install-advanced-details'
+    ) as HTMLDetailsElement | null;
+    expect(advancedDetails).not.toBeNull();
+    expect(advancedDetails?.open).toBe(false);
+    expect(advancedDetails?.querySelector('summary')?.textContent).toContain(
+      'Manual Install (ZIP / Offline AI) & Build from Source'
+    );
+    expect(advancedDetails?.textContent).toContain('Manual / Offline AI');
+    expect(advancedDetails?.textContent).not.toContain('Recommended');
+
+    const manualSteps = Array.from(advancedDetails!.querySelectorAll('.step-list li'));
+    expect(manualSteps).toHaveLength(5);
+    const stepsText = manualSteps.map((el) => el.textContent ?? '').join(' ');
     expect(stepsText).toContain('manifest.json');
     expect(stepsText).toContain('Agree and continue');
     expect(installSection!.textContent ?? '').not.toContain('**');
     expect(installSection!.textContent ?? '').not.toContain('`');
-    expect(installSection!.querySelectorAll('.step-list strong').length).toBeGreaterThanOrEqual(3);
-    expect(installSection!.querySelectorAll('.step-list code').length).toBeGreaterThanOrEqual(6);
+    expect(advancedDetails!.querySelectorAll('.step-list strong').length).toBeGreaterThanOrEqual(3);
+    expect(advancedDetails!.querySelectorAll('.step-list code').length).toBeGreaterThanOrEqual(6);
 
-    const slimSnippet = installSection!.querySelector('.code-pre')?.textContent ?? '';
+    const slimSnippet = advancedDetails!.querySelector('.code-pre')?.textContent ?? '';
     expect(slimSnippet).not.toContain('npm run icons');
     expect(slimSnippet).toContain('npm run build:cws');
 
-    const bundledTab = Array.from(installSection!.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
-      (btn) => btn.textContent?.includes('Bundled')
-    );
+    const bundledTab = Array.from(
+      advancedDetails!.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    ).find((btn) => btn.textContent?.includes('Bundled'));
     expect(bundledTab).toBeDefined();
     await act(async () => {
       bundledTab!.click();
     });
-    const bundledSnippet = installSection!.querySelector('.code-pre')?.textContent ?? '';
+    const bundledSnippet = advancedDetails!.querySelector('.code-pre')?.textContent ?? '';
     expect(bundledSnippet).not.toContain('npm run icons');
     expect(bundledSnippet).toContain('npm run fetch-models');
     expect(bundledSnippet).toContain('npm run build:bundled');

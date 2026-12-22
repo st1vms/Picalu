@@ -2,12 +2,13 @@ import React from 'react';
 import type { SimRule } from '../../data/site-content';
 import { useWebsiteI18n } from '../../useWebsiteI18n';
 import { PlayIcon, SparklesIcon } from '../Icons';
-import type { EvaluatedWatch } from './simulator-types';
+import { formatSimScore, getModalityLabelKey } from './simulator-scoring';
+import type { EvaluatedWatch, SimRuleMatch } from './simulator-types';
 
 interface SimulatorWatchViewProps {
   activeWatchItem: EvaluatedWatch;
-  activeWatchBlockRule: SimRule | null;
-  dismissedWatchBlockRule: SimRule | null;
+  activeWatchBlockMatch: SimRuleMatch | null;
+  dismissedWatchBlockMatch: SimRuleMatch | null;
   upNextHighlighted: EvaluatedWatch[];
   upNextRegular: EvaluatedWatch[];
   revealedUpNextIds: string[];
@@ -20,8 +21,8 @@ interface SimulatorWatchViewProps {
 
 export function SimulatorWatchView({
   activeWatchItem,
-  activeWatchBlockRule,
-  dismissedWatchBlockRule,
+  activeWatchBlockMatch,
+  dismissedWatchBlockMatch,
   upNextHighlighted,
   upNextRegular,
   revealedUpNextIds,
@@ -34,7 +35,7 @@ export function SimulatorWatchView({
   const { t } = useWebsiteI18n();
 
   const renderUpNextItem = (item: EvaluatedWatch, inShelf: boolean) => {
-    const { video, highlightRule, hideRule } = item;
+    const { video, highlightMatch, hideMatch } = item;
     const revealed = revealedUpNextIds.includes(video.id);
     const showMask = item.isMasked && !revealed;
 
@@ -43,11 +44,13 @@ export function SimulatorWatchView({
         key={`${inShelf ? 'shelf' : 'upnext'}-${video.id}`}
         className={`yt-upnext-card${item.isHighlighted ? ' is-highlighted' : ''}${showMask ? ' is-masked' : ''}${item.isMasked && revealed ? ' is-revealed-blocked' : ''}`}
       >
-        {showMask && hideRule ? (
+        {showMask && hideMatch ? (
           <div className="yt-upnext-mask">
             <div className="yt-upnext-mask-text">
-              <strong>{t('sim.hiddenPrefix', { label: getRuleLabel(hideRule) })}</strong>
-              <span>{t(`sim.watch.${video.id}.modality`)}</span>
+              <strong>{t('sim.hiddenPrefix', { label: getRuleLabel(hideMatch.rule) })}</strong>
+              <span>
+                {t(getModalityLabelKey(hideMatch.kind))} · {formatSimScore(hideMatch.score)}
+              </span>
             </div>
             <button
               type="button"
@@ -74,14 +77,15 @@ export function SimulatorWatchView({
                   {video.channel} · {t(`sim.watch.${video.id}.views`)}
                 </span>
                 <span className="yt-upnext-badges">
-                  {item.isHighlighted && highlightRule && (
+                  {item.isHighlighted && highlightMatch && (
                     <span className="pill pill-accent">
-                      {Math.round(video.score * 100)}% · {getRuleLabel(highlightRule)}
+                      {formatSimScore(highlightMatch.score)} ·{' '}
+                      {getRuleLabel(highlightMatch.rule)}
                     </span>
                   )}
-                  {item.isMasked && revealed && hideRule && (
+                  {item.isMasked && revealed && hideMatch && (
                     <span className="pill pill-hide">
-                      {t('sim.revealedLabel', { label: getRuleLabel(hideRule) })}
+                      {t('sim.revealedLabel', { label: getRuleLabel(hideMatch.rule) })}
                     </span>
                   )}
                 </span>
@@ -107,7 +111,7 @@ export function SimulatorWatchView({
       <div className="yt-watch-primary">
         <div className="yt-watch-player-shell">
           <div
-            className={`yt-watch-video-canvas accent-${activeWatchItem.video.thumbGradient}${activeWatchBlockRule ? ' is-blurred' : ''}`}
+            className={`yt-watch-video-canvas accent-${activeWatchItem.video.thumbGradient}${activeWatchBlockMatch ? ' is-blurred' : ''}`}
           >
             <div className="yt-watch-canvas-top">
               <span className="pill pill-accent">{t('sim.watchMonitorPill')}</span>
@@ -124,7 +128,7 @@ export function SimulatorWatchView({
               </div>
               <div className="yt-watch-controls-row">
                 <span>
-                  {activeWatchBlockRule ? t('sim.watchPaused') : t('sim.watchPlaying')} · 04:12 /{' '}
+                  {activeWatchBlockMatch ? t('sim.watchPaused') : t('sim.watchPlaying')} · 04:12 /{' '}
                   {activeWatchItem.video.duration}
                 </span>
                 <span>{t('sim.watchCcPill')}</span>
@@ -132,21 +136,23 @@ export function SimulatorWatchView({
             </div>
           </div>
 
-          {activeWatchBlockRule && (
+          {activeWatchBlockMatch && (
             <div className="yt-watch-overlay">
               <div className="yt-watch-dialog">
                 <span className="pill pill-hide">{t('sim.watchBadge')}</span>
                 <h3 className="yt-watch-dialog-title">
-                  {t('sim.watchPausedBy', { label: getRuleLabel(activeWatchBlockRule) })}
+                  {t('sim.watchPausedBy', {
+                    label: getRuleLabel(activeWatchBlockMatch.rule),
+                  })}
                 </h3>
                 <span className="pill pill-hide">
-                  {Math.round(activeWatchItem.video.score * 100)}% ·{' '}
-                  {getRuleLabel(activeWatchBlockRule)}
+                  {formatSimScore(activeWatchBlockMatch.score)} ·{' '}
+                  {getRuleLabel(activeWatchBlockMatch.rule)}
                 </span>
                 <p className="yt-watch-dialog-reason">
-                  {t('sim.watchConfidence', {
-                    modality: t(`sim.watch.${activeWatchItem.video.id}.modality`),
-                    pct: Math.round(activeWatchItem.video.score * 100),
+                  {t('sim.watchScoreReason', {
+                    modality: t(getModalityLabelKey(activeWatchBlockMatch.kind)),
+                    score: formatSimScore(activeWatchBlockMatch.score),
                   })}
                 </p>
                 <div className="yt-watch-dialog-excerpt">
@@ -156,7 +162,10 @@ export function SimulatorWatchView({
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() =>
-                    onDismissWatchRule(activeWatchItem.video.id, activeWatchBlockRule.id)
+                    onDismissWatchRule(
+                      activeWatchItem.video.id,
+                      activeWatchBlockMatch.rule.id
+                    )
                   }
                 >
                   {t('sim.watchContinue')}
@@ -177,15 +186,17 @@ export function SimulatorWatchView({
             </span>
 
             <div className="mini-badge-row" style={{ marginTop: 0 }}>
-              {activeWatchBlockRule ? (
+              {activeWatchBlockMatch ? (
                 <span className="pill pill-hide">
-                  {t('sim.watchPausedBy', { label: getRuleLabel(activeWatchBlockRule) })}
+                  {t('sim.watchPausedBy', {
+                    label: getRuleLabel(activeWatchBlockMatch.rule),
+                  })}
                 </span>
-              ) : dismissedWatchBlockRule ? (
+              ) : dismissedWatchBlockMatch ? (
                 <>
                   <span className="pill pill-warn">
                     {t('sim.watchDismissed', {
-                      label: getRuleLabel(dismissedWatchBlockRule),
+                      label: getRuleLabel(dismissedWatchBlockMatch.rule),
                     })}
                   </span>
                   <button
@@ -196,11 +207,12 @@ export function SimulatorWatchView({
                     {t('sim.watchReenable')}
                   </button>
                 </>
-              ) : activeWatchItem.highlightRule ? (
+              ) : activeWatchItem.highlightMatch ? (
                 <span className="pill pill-accent">
                   {t('sim.watchHighlighted', {
-                    label: getRuleLabel(activeWatchItem.highlightRule),
-                  })}
+                    label: getRuleLabel(activeWatchItem.highlightMatch.rule),
+                  })}{' '}
+                  · {formatSimScore(activeWatchItem.highlightMatch.score)}
                 </span>
               ) : (
                 <span className="pill pill-success">{t('sim.watchClean')}</span>

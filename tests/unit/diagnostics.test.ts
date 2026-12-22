@@ -18,6 +18,7 @@ import {
   DiagnosticBuffer,
   sanitizeDiagnosticData,
   sanitizeUrlForLog,
+  summarizeDiagnosticEvents,
 } from '../../src/shared/diagnostics';
 import { createNewRule, STORAGE_KEYS } from '../../src/shared/storage';
 import {
@@ -33,6 +34,7 @@ import {
 import { APP_VERSION } from '../../src/shared/version';
 import { DashboardToastStack, useDashboardToast } from '../../src/ui/dashboard/DashboardToast';
 import { LogsView } from '../../src/ui/dashboard/LogsView';
+import { ModelsView } from '../../src/ui/dashboard/ModelsView';
 import { requestExportDiagnostics } from '../../src/ui/shared/api';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -1058,7 +1060,7 @@ describe('Diagnostic Logging, Sanitization & Privacy-Safe Export', () => {
           youtubeRateLimitBackoffRemainingMs: 45_000,
           pageDataOnlyMode: true,
           lowTrafficMode: true,
-          gpuPacingMode: 'balanced',
+          gpuPacingMode: 'off',
         },
       },
       rules: [],
@@ -1066,8 +1068,8 @@ describe('Diagnostic Logging, Sanitization & Privacy-Safe Export', () => {
       eventsNewestFirst: [],
       saltForTests: 'cap-diag-salt',
     });
-    expect(pageDataBundle.environment.runtimeState?.gpuPacingMode).toBe('balanced');
-    expect(pageDataBundle.environment.settings.gpuPacingMode).toBe('balanced');
+    expect(pageDataBundle.environment.runtimeState?.gpuPacingMode).toBe('off');
+    expect(pageDataBundle.environment.settings.gpuPacingMode).toBe('off');
     expect(
       pageDataBundle.summary.diagnosticHints.some((h) => h.includes('Page-Data-Only mode is enabled'))
     ).toBe(true);
@@ -1562,5 +1564,244 @@ describe('Diagnostic Logging, Sanitization & Privacy-Safe Export', () => {
     expect(bundle.events).toHaveLength(2);
     expect(bundle.events[0].event).toBe('model_webgpu_session_poisoned');
     expect(bundle.events[1].event).toBe('worker_respawn_wasm');
+  });
+
+  it('keeps live LogsView Troubleshooting hints in sync with exported WebGPU fallback & backoff diagnostics', async () => {
+    const signals = summarizeDiagnosticEvents([
+      {
+        ...createDiagnosticEntry(
+          'worker',
+          'model',
+          'warn',
+          'model_text_webgpu_parity_failed',
+          'WebGPU text embeddings failed accuracy verification; falling back to CPU (WASM)',
+          { device: 'webgpu', dtype: 'q4', maxDrift: 0.3755, reason: 'max_drift' }
+        ),
+        id: 1,
+        timestamp: 1000,
+      },
+      {
+        ...createDiagnosticEntry(
+          'sw',
+          'network',
+          'warn',
+          'youtube_rate_limit_backoff',
+          'YouTube rate-limited background lookup'
+        ),
+        id: 2,
+        timestamp: 2000,
+      },
+    ]);
+    expect(signals.webgpuTextFallbacks).toBe(1);
+    expect(signals.webgpuSessionRecoveries).toBe(0);
+    expect(signals.networkHealth.playerBotCooldowns).toBe(1);
+
+    // Hints surface directly from structured ModelStatus fallback state even with zero logged events
+    const hintsFromStatus = computeDiagnosticHints({
+      settings: { ...DEFAULT_SETTINGS, aiEnabled: true, modelPack: 'text-only-lite' },
+      modelStatus: {
+        state: 'ready',
+        buildMode: 'cws',
+        modelPack: 'text-only-lite',
+        modelId: 'onnx-community/embeddinggemma-300m-ONNX',
+        activeBackend: 'wasm',
+        textBackend: 'wasm',
+        textWebgpuFallback: 'parity_failed',
+        textWebgpuFallbackDrift: 0.3755,
+        wasmThreads: 4,
+        webgpuAvailable: true,
+        visionReady: false,
+        downloadProgress: 100,
+        bundledModels: [],
+      },
+      rules: [],
+    });
+    expect(
+      hintsFromStatus.some(
+        (h) => h.includes('accuracy verification') && h.includes('maxDrift=0.3755')
+      )
+    ).toBe(true);
+
+    // Render LogsView and verify the live Troubleshooting banner displays the WebGPU accuracy fallback hint
+    const prevChrome = (globalThis as unknown as { chrome?: unknown }).chrome;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      (globalThis as unknown as { chrome: unknown }).chrome = {
+        storage: { local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) } },
+        runtime: {
+          sendMessage: vi.fn(async (msg: { type: string }) => {
+            if (msg.type === 'UI_GET_LOGS') return { logs: [] };
+            if (msg.type === 'UI_GET_DIAGNOSTIC_LOGS') {
+              return {
+                logs: [
+                  {
+                    ...createDiagnosticEntry(
+                      'worker',
+                      'model',
+                      'warn',
+                      'model_text_webgpu_parity_failed',
+                      'WebGPU text embeddings failed accuracy verification; falling back to CPU (WASM)',
+                      { device: 'webgpu', dtype: 'q4', maxDrift: 0.3755, reason: 'max_drift' }
+                    ),
+                    id: 1,
+                    timestamp: 1000,
+                  },
+                ],
+                totalCount: 1,
+              };
+            }
+            return { ok: true };
+          }),
+        },
+      };
+
+      await act(async () => {
+        root.render(
+          React.createElement(LogsView, {
+            stats: {
+              videosScanned: 0,
+              videosBlocked: 0,
+              videosHighlighted: 0,
+              watchPauses: 0,
+              avgInferenceMs: 0,
+              cacheHitRate: 0,
+              activeBackend: 'wasm',
+              modelState: 'ready',
+            },
+            settings: { ...DEFAULT_SETTINGS, aiEnabled: true, modelPack: 'text-only-lite' },
+            modelStatus: {
+              state: 'ready',
+              buildMode: 'cws',
+              modelPack: 'text-only-lite',
+              modelId: 'onnx-community/embeddinggemma-300m-ONNX',
+              activeBackend: 'wasm',
+              textBackend: 'wasm',
+              textWebgpuFallback: 'parity_failed',
+              textWebgpuFallbackDrift: 0.3755,
+              wasmThreads: 4,
+              webgpuAvailable: true,
+              visionReady: false,
+              downloadProgress: 100,
+              bundledModels: [],
+            },
+            rules: [],
+            cacheStats: { cachedVideos: 0, cachedRules: 0, logEntries: 0, diagnosticLogEntries: 1 },
+            advancedMode: true,
+            onRefreshSnapshot: async () => {},
+          })
+        );
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      expect(container.textContent).toContain('accuracy verification');
+      expect(container.textContent).toContain('maxDrift=0.3755');
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+      (globalThis as unknown as { chrome?: unknown }).chrome = prevChrome;
+    }
+  });
+
+  it('distinguishes WebGPU unavailable vs WebGPU rejected by accuracy check vs session fallback in ModelsView', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const renderModels = (
+      patch: Partial<Parameters<typeof ModelsView>[0]['modelStatus']>,
+      backendPreference: 'auto' | 'webgpu' | 'wasm' = 'auto'
+    ) =>
+      root.render(
+        React.createElement(ModelsView, {
+          settings: {
+            ...DEFAULT_SETTINGS,
+            aiEnabled: true,
+            modelPack: 'text-only-lite',
+            backendPreference,
+          },
+          modelStatus: {
+            state: 'ready',
+            buildMode: 'cws',
+            modelPack: 'text-only-lite',
+            modelId: 'onnx-community/embeddinggemma-300m-ONNX',
+            activeBackend: 'wasm',
+            textBackend: 'wasm',
+            wasmThreads: 4,
+            webgpuAvailable: true,
+            visionReady: false,
+            downloadProgress: 100,
+            bundledModels: [],
+            cachedPacks: ['text-only-lite'],
+            ...patch,
+          },
+          cacheStats: { cachedVideos: 0, cachedRules: 0, logEntries: 0, diagnosticLogEntries: 0 },
+          advancedMode: true,
+          onRefresh: async () => {},
+        })
+      );
+
+    try {
+      // 1. Hardware WebGPU available, rejected by text accuracy guard -> WASM active
+      await act(async () => {
+        renderModels({
+          webgpuAvailable: true,
+          activeBackend: 'wasm',
+          textBackend: 'wasm',
+          textWebgpuFallback: 'parity_failed',
+          textWebgpuFallbackDrift: 0.3755,
+          visionReady: false,
+        });
+      });
+      expect(container.textContent).toContain('Rejected by accuracy check (WASM active)');
+      expect(container.textContent).toContain('WebGPU accuracy fallback:');
+      expect(container.textContent).not.toContain('CPU-only device detected');
+
+      // 2. Mixed mode: text fell back to WASM after parity check, Visual AI still on WebGPU
+      await act(async () => {
+        renderModels({
+          modelPack: 'multilingual-lite',
+          webgpuAvailable: true,
+          activeBackend: 'webgpu',
+          textBackend: 'wasm',
+          textWebgpuFallback: 'parity_failed',
+          visionReady: true,
+        });
+      });
+      expect(container.textContent).toContain('Visual AI remains on WebGPU');
+
+      // 3. Hardware WebGPU available, failed GPU session startup -> WASM active
+      await act(async () => {
+        renderModels({
+          webgpuAvailable: true,
+          activeBackend: 'wasm',
+          textBackend: 'wasm',
+          textWebgpuFallback: 'session_error',
+        });
+      });
+      expect(container.textContent).toContain('Session init fallback (WASM active)');
+      expect(container.textContent).toContain('WebGPU fallback active:');
+
+      // 4. True CPU-only device (WebGPU unavailable)
+      await act(async () => {
+        renderModels({
+          webgpuAvailable: false,
+          activeBackend: 'wasm',
+          textBackend: 'wasm',
+          textWebgpuFallback: undefined,
+        });
+      });
+      expect(container.textContent).toContain('Unavailable (WASM SIMD)');
+      expect(container.textContent).not.toContain('WebGPU accuracy fallback:');
+      expect(container.textContent).toContain('CPU-only device detected');
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
   });
 });

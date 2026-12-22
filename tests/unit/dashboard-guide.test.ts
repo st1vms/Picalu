@@ -1128,13 +1128,15 @@ describe('Dashboard Right-Hand Guide & Tips Side Panel', () => {
     );
     expect(chromeMock.storage.local.set).toHaveBeenCalled();
 
-    // GPU Background Pacing selector is visible even when Advanced mode is off and defaults to Balanced
+    // GPU Background Pacing selector is visible even when Advanced mode is off and defaults to Off
     const pacingSelect = container.querySelector<HTMLSelectElement>(
       'select[aria-label="GPU Background Pacing"]'
     )!;
     expect(pacingSelect).not.toBeNull();
-    expect(pacingSelect.value).toBe('balanced');
+    expect(pacingSelect.value).toBe('off');
+    expect([...pacingSelect.options].map((opt) => opt.value)).toEqual(['off', 'balanced', 'quiet']);
     expect(guideText).toContain('GPU Background Pacing');
+    expect(guideText).toContain('Off (default)');
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(

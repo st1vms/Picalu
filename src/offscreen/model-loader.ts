@@ -8,6 +8,7 @@ import type {
   ModelDownloadPhase,
   ModelPackId,
   ModelStatus,
+  TextWebGpuFallbackReason,
 } from '../shared/types';
 import { inspectResumablePackProgress } from './model-downloader';
 import {
@@ -79,6 +80,7 @@ export {
 export async function loadInferenceEngine(options: {
   packId: ModelPackId;
   backendPreference: HardwareBackend;
+  forcedWasmFallback?: boolean;
   paths: LoaderPaths;
   downloadIfMissing: boolean;
   webgpuCaps?: WebGpuCapabilities;
@@ -102,6 +104,7 @@ export async function loadInferenceEngine(options: {
   const {
     packId,
     backendPreference,
+    forcedWasmFallback = false,
     paths,
     downloadIfMissing,
     webgpuCaps: providedWebgpuCaps,
@@ -373,6 +376,13 @@ export async function loadInferenceEngine(options: {
     const engine = textStage.engine;
     createdEngine = engine;
     const activeTextBackend = textStage.activeTextBackend;
+    const textWebgpuFallback: TextWebGpuFallbackReason | undefined =
+      activeTextBackend === 'wasm'
+        ? (textStage.textWebgpuFallback ??
+          (forcedWasmFallback && webgpuAvailable ? 'session_error' : undefined))
+        : undefined;
+    const textWebgpuFallbackDrift =
+      textWebgpuFallback === 'parity_failed' ? textStage.textWebgpuFallbackDrift : undefined;
 
     // Immediately make text semantic search live so YouTube tabs start matching in seconds!
     onTextEngineReady?.(engine);
@@ -386,12 +396,24 @@ export async function loadInferenceEngine(options: {
         state: 'ready',
         activeBackend: activeTextBackend,
         textBackend: activeTextBackend,
+        textWebgpuFallback,
+        textWebgpuFallbackDrift,
         wasmThreads: activeWasmThreads,
         visionReady: false,
         downloadProgress: 100,
         loadPhase: undefined,
         downloadDetails: undefined,
       };
+      onDiagnostic?.('info', 'model_init_ready', `Engine ready (${activeTextBackend}, vision=false)`, {
+        packId,
+        activeBackend: activeTextBackend,
+        textBackend: activeTextBackend,
+        ...(textWebgpuFallback ? { textWebgpuFallback } : {}),
+        ...(textWebgpuFallbackDrift !== undefined ? { textWebgpuFallbackDrift } : {}),
+        wasmThreads: activeWasmThreads,
+        visionReady: false,
+        totalMs: Math.round(performance.now() - initStartedAt),
+      });
       if (!deferReadyStatus) onStatus(readyStatus);
       return { engine, status: readyStatus };
     }
@@ -433,6 +455,8 @@ export async function loadInferenceEngine(options: {
       state: 'ready',
       activeBackend: visionStage.activeBackend,
       textBackend: activeTextBackend,
+      textWebgpuFallback,
+      textWebgpuFallbackDrift,
       wasmThreads: activeWasmThreads,
       visionReady: Boolean(engine.encodeImage),
       warning: visionStage.visionWarning,
@@ -447,6 +471,8 @@ export async function loadInferenceEngine(options: {
       packId,
       activeBackend: visionStage.activeBackend,
       textBackend: activeTextBackend,
+      ...(textWebgpuFallback ? { textWebgpuFallback } : {}),
+      ...(textWebgpuFallbackDrift !== undefined ? { textWebgpuFallbackDrift } : {}),
       wasmThreads: activeWasmThreads,
       visionReady: Boolean(engine.encodeImage),
       warning: visionStage.visionWarning,

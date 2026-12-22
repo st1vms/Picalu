@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RELEASES_URL, REPO_URL } from '../data/site-content';
 import { useWebsiteI18n } from '../useWebsiteI18n';
 import { GetForChromeButton } from './GetForChromeButton';
+import { ChevronDownIcon } from './Icons';
 
 const SLIM_BUILD_CMD = `git clone ${REPO_URL}.git
 cd Picalu
@@ -85,90 +86,129 @@ export function InstallSection(): React.JSX.Element {
           </div>
         </div>
 
-        <div className="install-grid">
-          <article className="install-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h3 className="bento-title">{t('install.releasesTitle')}</h3>
-              <span className="pill pill-accent">{t('install.releasesPill')}</span>
+        <article className="install-card install-card-featured">
+          <div className="install-card-header">
+            <h3 className="bento-title">{t('install.cwsTitle')}</h3>
+            <span className="pill pill-accent">{t('install.cwsPill')}</span>
+          </div>
+          <p className="bento-desc">{renderInlineMarkup(t('install.cwsDesc'))}</p>
+          <ol className="step-list install-cws-steps">
+            <li>{renderInlineMarkup(t('install.cwsStep1'))}</li>
+            <li>{renderInlineMarkup(t('install.cwsStep2'))}</li>
+            <li>{renderInlineMarkup(t('install.cwsStep3'))}</li>
+          </ol>
+          <div className="install-card-actions">
+            <GetForChromeButton className="btn btn-primary" iconSize={17} />
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost"
+            >
+              {t('install.inspectRepo')}
+            </a>
+          </div>
+        </article>
+
+        <details className="install-advanced-details">
+          <summary className="install-advanced-summary">
+            <div className="install-advanced-summary-text">
+              <strong>{t('install.advancedSummaryTitle')}</strong>
+              <span className="install-advanced-hint">{t('install.advancedSummaryHint')}</span>
             </div>
-            <ul className="install-choice-list">
-              <li>{renderInlineMarkup(t('install.choiceSlim'))}</li>
-              <li>{renderInlineMarkup(t('install.choiceBundled'))}</li>
-            </ul>
-            <ol className="step-list">
-              <li>{renderInlineMarkup(t('install.step1'))}</li>
-              <li>{renderInlineMarkup(t('install.step2'))}</li>
-              <li>{renderInlineMarkup(t('install.step3'))}</li>
-              <li>{renderInlineMarkup(t('install.step4'))}</li>
-              <li>{renderInlineMarkup(t('install.step5'))}</li>
-            </ol>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'auto' }}>
-              <GetForChromeButton className="btn btn-primary btn-sm" iconSize={16} />
-              <a
-                href={RELEASES_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-secondary btn-sm"
-              >
-                {t('install.downloadReleases')}
-              </a>
-              <a
-                href={REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-ghost btn-sm"
-              >
-                {t('install.inspectRepo')}
-              </a>
+            <span className="install-advanced-chevron" aria-hidden="true">
+              <ChevronDownIcon size={18} />
+            </span>
+          </summary>
+
+          <div className="install-advanced-body">
+            <div className="install-grid">
+              <article className="install-card">
+                <div className="install-card-header">
+                  <h3 className="bento-title">{t('install.releasesTitle')}</h3>
+                  <span className="pill">{t('install.releasesPill')}</span>
+                </div>
+                <ul className="install-choice-list">
+                  <li>{renderInlineMarkup(t('install.choiceSlim'))}</li>
+                  <li>{renderInlineMarkup(t('install.choiceBundled'))}</li>
+                </ul>
+                <ol className="step-list">
+                  <li>{renderInlineMarkup(t('install.step1'))}</li>
+                  <li>{renderInlineMarkup(t('install.step2'))}</li>
+                  <li>{renderInlineMarkup(t('install.step3'))}</li>
+                  <li>{renderInlineMarkup(t('install.step4'))}</li>
+                  <li>{renderInlineMarkup(t('install.step5'))}</li>
+                </ol>
+                <div className="install-card-actions">
+                  <a
+                    href={RELEASES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-secondary btn-sm"
+                  >
+                    {t('install.downloadReleases')}
+                  </a>
+                  <a
+                    href={REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-ghost btn-sm"
+                  >
+                    {t('install.inspectRepo')}
+                  </a>
+                </div>
+              </article>
+
+              <article className="install-card">
+                <div className="install-card-header">
+                  <h3 className="bento-title">{t('install.buildTitle')}</h3>
+                  <div className="tablist" role="tablist" aria-label={t('install.buildFlavorAria')}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={buildTab === 'cws'}
+                      className="tab-btn"
+                      onClick={() => setBuildTab('cws')}
+                    >
+                      {t('install.slimTab')}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={buildTab === 'bundled'}
+                      className="tab-btn"
+                      onClick={() => setBuildTab('bundled')}
+                    >
+                      {t('install.bundledTab')}
+                    </button>
+                  </div>
+                </div>
+
+                <p className="install-prereq">{renderInlineMarkup(t('install.buildPrereq'))}</p>
+
+                <p className="bento-desc">
+                  {renderInlineMarkup(
+                    buildTab === 'cws' ? t('install.slimDesc') : t('install.bundledDesc')
+                  )}
+                </p>
+
+                <div className="code-block-wrap">
+                  <div className="code-block-header">
+                    <span>{buildTab === 'cws' ? 'bash · build:cws' : 'bash · build:bundled'}</span>
+                    <button type="button" className="copy-btn" onClick={handleCopy}>
+                      {copied ? t('install.copied') : t('install.copy')}
+                    </button>
+                  </div>
+                  <pre className="code-pre">
+                    <code>{activeSnippet}</code>
+                  </pre>
+                </div>
+
+                <p className="install-card-note">{renderInlineMarkup(t('install.buildNextStep'))}</p>
+              </article>
             </div>
-          </article>
-
-          <article className="install-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h3 className="bento-title">{t('install.buildTitle')}</h3>
-              <div className="tablist" role="tablist" aria-label={t('install.buildFlavorAria')}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={buildTab === 'cws'}
-                  className="tab-btn"
-                  onClick={() => setBuildTab('cws')}
-                >
-                  {t('install.slimTab')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={buildTab === 'bundled'}
-                  className="tab-btn"
-                  onClick={() => setBuildTab('bundled')}
-                >
-                  {t('install.bundledTab')}
-                </button>
-              </div>
-            </div>
-
-            <p className="install-prereq">{renderInlineMarkup(t('install.buildPrereq'))}</p>
-
-            <p className="bento-desc">
-              {renderInlineMarkup(buildTab === 'cws' ? t('install.slimDesc') : t('install.bundledDesc'))}
-            </p>
-
-            <div className="code-block-wrap">
-              <div className="code-block-header">
-                <span>{buildTab === 'cws' ? 'bash · build:cws' : 'bash · build:bundled'}</span>
-                <button type="button" className="copy-btn" onClick={handleCopy}>
-                  {copied ? t('install.copied') : t('install.copy')}
-                </button>
-              </div>
-              <pre className="code-pre">
-                <code>{activeSnippet}</code>
-              </pre>
-            </div>
-
-            <p className="install-card-note">{renderInlineMarkup(t('install.buildNextStep'))}</p>
-          </article>
-        </div>
+          </div>
+        </details>
       </div>
     </section>
   );

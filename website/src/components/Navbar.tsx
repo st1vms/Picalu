@@ -258,7 +258,8 @@ export function Navbar({
         <a href={privacyHref} className="nav-link">
           {t('nav.privacyPolicy')}
         </a>
-        <GetForChromeButton className="btn btn-primary btn-sm" iconSize={16} />
+        <GetForChromeButton className="btn btn-secondary btn-sm nav-mobile-chrome-cta" iconSize={16} />
+        <span className="nav-mobile-desktop-hint">{t('hero.mobileDesktopOnly')}</span>
         <a
           href={DISCORD_URL}
           target="_blank"

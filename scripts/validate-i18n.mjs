@@ -92,6 +92,64 @@ function countH2Headings(markdown) {
     .filter((line) => line.trim().startsWith('## ')).length;
 }
 
+function walkSourceFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkSourceFiles(full, out);
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function getAllowedNamespacesForFile(relPath) {
+  const normalized = relPath.replace(/\\/g, '/');
+  if (normalized.startsWith('src/ui/popup/')) return ['common', 'popup'];
+  if (normalized.startsWith('src/ui/dashboard/')) return ['common', 'dashboard', 'guide'];
+  if (normalized.startsWith('src/ui/shared/')) return ['common'];
+  if (normalized.startsWith('src/content/')) return ['common', 'content'];
+  if (normalized.startsWith('website/src/')) return ['common', 'website'];
+  if (normalized.startsWith('src/shared/')) return ['common', 'content'];
+  return ['common', 'content', 'popup', 'dashboard', 'guide', 'website'];
+}
+
+function validateSourceKeyReferences(enCatalogs, errors) {
+  const nsKeySets = new Map();
+  for (const [filename, obj] of enCatalogs.entries()) {
+    nsKeySets.set(filename.replace(/\.json$/, ''), new Set(Object.keys(obj)));
+  }
+
+  const files = [
+    ...walkSourceFiles(path.join(ROOT, 'src')),
+    ...walkSourceFiles(path.join(ROOT, 'website/src')),
+  ];
+  const staticCallRe = /(?:^|[^.\w$])(?:t|tc|translate)\(\s*(['"])([a-zA-Z0-9_.-]+)\1/g;
+  let checkedCount = 0;
+
+  for (const absPath of files) {
+    const relPath = path.relative(ROOT, absPath).replace(/\\/g, '/');
+    const allowed = getAllowedNamespacesForFile(relPath);
+    const source = fs.readFileSync(absPath, 'utf8');
+    let match;
+    while ((match = staticCallRe.exec(source))) {
+      checkedCount++;
+      const key = match[2];
+      const existsInScope = allowed.some((ns) => nsKeySets.get(ns)?.has(key));
+      if (!existsInScope) {
+        const line = source.slice(0, match.index).split('\n').length;
+        errors.push(
+          `[source] ${relPath}:${line} references missing i18n key "${key}" (allowed namespaces: ${allowed.join(', ')})`
+        );
+      }
+    }
+  }
+
+  return checkedCount;
+}
+
 const args = process.argv.slice(2);
 const localeArg = args.find((a) => a.startsWith('--locale='))?.split('=')[1];
 const targetLocales = localeArg ? [localeArg] : SUPPORTED_LOCALE_CODES;
@@ -222,6 +280,8 @@ for (const locale of targetLocales) {
   }
 }
 
+const checkedSourceKeys = validateSourceKeyReferences(enCatalogs, errors);
+
 if (errors.length > 0) {
   console.error(`[validate-i18n] FAILED with ${errors.length} error(s):`);
   for (const e of errors.slice(0, 60)) {
@@ -234,5 +294,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `[validate-i18n] OK: validated ${targetLocales.length} locale(s) across ${CATALOG_FILES.length} catalogs + privacy policy.`
+  `[validate-i18n] OK: validated ${targetLocales.length} locale(s) across ${CATALOG_FILES.length} catalogs, ${checkedSourceKeys} static source key refs, + privacy policy.`
 );

@@ -366,6 +366,7 @@ export function applyModelStatusUpdate(
   const prevState = swState.currentModelStatus.state;
   const prevVisionReady = Boolean(swState.currentModelStatus.visionReady);
   const prevBackend = swState.currentModelStatus.activeBackend;
+  const prevFallback = swState.currentModelStatus.textWebgpuFallback;
   const prevError = swState.currentModelStatus.error;
   const prevWarning = swState.currentModelStatus.warning;
   const prevPausedForModel = isEvaluationPausedForModelLoad();
@@ -392,6 +393,7 @@ export function applyModelStatusUpdate(
     prevState !== nextStatus.state ||
     prevVisionReady !== Boolean(nextStatus.visionReady) ||
     prevBackend !== nextStatus.activeBackend ||
+    prevFallback !== nextStatus.textWebgpuFallback ||
     prevError !== nextStatus.error ||
     prevWarning !== nextStatus.warning
   ) {
@@ -404,6 +406,9 @@ export function applyModelStatusUpdate(
         modelPack: nextStatus.modelPack,
         state: nextStatus.state,
         activeBackend: nextStatus.activeBackend,
+        textBackend: nextStatus.textBackend ?? null,
+        textWebgpuFallback: nextStatus.textWebgpuFallback ?? null,
+        textWebgpuFallbackDrift: nextStatus.textWebgpuFallbackDrift ?? null,
         webgpuAvailable: nextStatus.webgpuAvailable,
         visionReady: Boolean(nextStatus.visionReady),
         downloadProgress: nextStatus.downloadProgress,

@@ -2,6 +2,8 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { RulesView } from '../../src/ui/dashboard/RulesView';
+import { RuleSandboxPanel } from '../../src/ui/dashboard/rules/RuleSandboxPanel';
+import { createEmptyDraft, formatSandboxVisionDetail } from '../../src/ui/dashboard/rules/rule-helpers';
 import {
   computeSandboxFingerprint,
   formatSandboxTimeoutMessage,
@@ -408,6 +410,107 @@ describe('Sandbox Helpers & Duplicate Topic Guards', () => {
       });
       container.remove();
       (globalThis as unknown as { chrome?: unknown }).chrome = prevChrome;
+    }
+  });
+
+  it('renders localized unavailable Thumbnail badge and detail text in Live Rule Sandbox (never raw i18n keys)', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      const draft = {
+        ...createEmptyDraft('filter'),
+        keywordsText: 'NASA',
+      };
+
+      const renderSandbox = (visionDetail: string) =>
+        root.render(
+          React.createElement(RuleSandboxPanel, {
+            draft,
+            visionAvailable: false,
+            visionDisabledReason: 'Download a visual model',
+            hasAnyActiveModality: true,
+            testUrl: 'https://www.youtube.com/watch?v=sdqmf-ZuWJ4',
+            setTestUrl: () => {},
+            testText: '',
+            setTestText: () => {},
+            testImageBase64: undefined,
+            testResult: {
+              type: 'TEST_RULE_RESULT',
+              requestId: 'qa-sandbox-test-1',
+              match: null,
+              textScore: 0.98,
+              titleScore: 0.98,
+              titleModality: 'exact_text',
+              channelScore: 0.98,
+              channelModality: 'exact_text',
+              categoryScore: 0,
+              categoryDetail: 'Category: Science & Technology (no match)',
+              descriptionScore: 0.8,
+              descriptionDetail: 'NASA · 2 tags',
+              imageScore: null,
+              visionDetail,
+              captionsScore: null,
+              captionsAvailable: false,
+              captionsDetail: 'Captions unchecked',
+              inferenceMs: 7,
+            },
+            testing: false,
+            onSampleImageUpload: () => {},
+            onToggleSource: () => {},
+            onRunTest: async () => {},
+          })
+        );
+
+      await act(async () => {
+        renderSandbox('Download Recommended mode in Smart AI to enable vision');
+      });
+      expect(container.textContent).not.toContain('rules.sandbox.');
+      expect(container.textContent).toContain('Not available');
+      expect(container.textContent).toContain(
+        'Download Recommended mode in Smart AI to enable vision'
+      );
+
+      await act(async () => {
+        renderSandbox('Thumbnails & Video Frames unchecked');
+      });
+      expect(container.textContent).not.toContain('rules.sandbox.');
+      expect(container.textContent).toContain('Not active');
+
+      await act(async () => {
+        renderSandbox('Skipped — non-visual topic ("NASA")');
+      });
+      expect(container.textContent).not.toContain('rules.sandbox.');
+      expect(container.textContent).toContain('Skipped');
+
+      // Helper translates canonical worker strings cleanly for localized UI
+      const stubT = (key: string, params?: Record<string, string | number>) =>
+        params ? `${key}:${JSON.stringify(params)}` : key;
+      expect(formatSandboxVisionDetail('Smart AI is turned off', null, stubT)).toBe(
+        'rules.sandbox.detail.smartAiOff'
+      );
+      expect(
+        formatSandboxVisionDetail(
+          'Text-Only mode active — switch to Recommended in Smart AI',
+          null,
+          stubT
+        )
+      ).toBe('rules.sandbox.detail.textOnlyActive');
+      expect(formatSandboxVisionDetail('Smart AI is loading (42%)...', null, stubT)).toBe(
+        'rules.sandbox.detail.smartAiLoading:{"pct":"42"}'
+      );
+      expect(
+        formatSandboxVisionDetail('Skipped — non-visual topic ("nasa")', null, stubT)
+      ).toBe('rules.sandbox.detail.skippedNonVisual:{"topics":"\\"nasa\\""}');
+      expect(formatSandboxVisionDetail('Vision error: OOM', null, stubT)).toBe(
+        'rules.sandbox.detail.visionError:{"error":"OOM"}'
+      );
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
     }
   });
 });

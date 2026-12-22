@@ -1,17 +1,61 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RELEASES_URL, REPO_URL } from '../data/site-content';
 import { getAssetSrc } from '../useSiteLocale';
 import { useWebsiteI18n } from '../useWebsiteI18n';
 import { GetForChromeButton } from './GetForChromeButton';
-import { EyeOffIcon, GitHubIcon, PlayIcon, SparklesIcon } from './Icons';
+import {
+  CheckIcon,
+  CopyIcon,
+  EyeOffIcon,
+  GitHubIcon,
+  MonitorIcon,
+  PlayIcon,
+  SparklesIcon,
+} from './Icons';
+
+const FALLBACK_SITE_URL = 'https://picalu.app/';
+
+function getShareableSiteUrl(): string {
+  if (typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)) {
+    return `${window.location.origin}${window.location.pathname}`;
+  }
+  return FALLBACK_SITE_URL;
+}
 
 export function HeroSection(): React.JSX.Element {
   const { t } = useWebsiteI18n();
   const [picaluActive, setPicaluActive] = useState(true);
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyLink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(getShareableSiteUrl());
+        setLinkCopied(true);
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => setLinkCopied(false), 2000);
+      }
+    } catch {
+      // Ignore clipboard failures in restricted environments
+    }
+  };
 
   const toggleReveal = (id: string) => {
-    setRevealedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+    setRevealedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const isMasked = (id: string) => picaluActive && !revealedIds.includes(id);
@@ -65,11 +109,8 @@ export function HeroSection(): React.JSX.Element {
           <p className="hero-lead">{t('hero.lead')}</p>
 
           <div className="hero-ctas">
-            <GetForChromeButton className="btn btn-primary" iconSize={17} />
-            <a href="#install" className="btn btn-secondary">
-              {t('hero.getPicalu')}
-            </a>
-            <a href="#demo" className="btn btn-secondary">
+            <GetForChromeButton className="btn btn-primary hero-cta-chrome" iconSize={17} />
+            <a href="#demo" className="btn btn-secondary hero-cta-sim">
               <SparklesIcon size={17} />
               <span>{t('hero.trySim')}</span>
             </a>
@@ -77,11 +118,26 @@ export function HeroSection(): React.JSX.Element {
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-ghost"
+              className="btn btn-ghost hero-cta-source"
             >
               <GitHubIcon size={17} />
               <span>{t('hero.sourceCode')}</span>
             </a>
+          </div>
+
+          <div className="hero-mobile-note" role="note">
+            <div className="hero-mobile-note-copy">
+              <MonitorIcon size={16} />
+              <span>{t('hero.mobileDesktopOnly')}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm hero-copy-link-btn"
+              onClick={handleCopyLink}
+            >
+              {linkCopied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
+              <span>{linkCopied ? t('hero.linkCopied') : t('hero.copyLink')}</span>
+            </button>
           </div>
 
           <div className="hero-metrics">

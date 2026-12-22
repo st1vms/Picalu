@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { computeDiagnosticHints } from '../../shared/diagnostics';
+import { computeDiagnosticHints, summarizeDiagnosticEvents } from '../../shared/diagnostics';
 import { useI18n } from '../../shared/i18n/react';
 import { saveSettings } from '../../shared/storage';
 import type {
   ActivityLogEntry,
   CacheStats,
   DiagnosticCategory,
-  DiagnosticExportSummary,
   DiagnosticLevel,
   DiagnosticLogEntry,
   DiagnosticRedactionMode,
@@ -93,41 +92,15 @@ export function LogsView({
   }, [advancedMode, loadDiagLogs]);
 
   const liveHints = useMemo(() => {
-    let workerCrashes = 0;
-    const networkHealth: DiagnosticExportSummary['networkHealth'] = {
-      timedtextBlocks: 0,
-      cardCaptionCooldowns: 0,
-      playerHttpErrors: 0,
-      playerBotCooldowns: 0,
-      emptyCardMetaLookups: 0,
-      emptyThumbnailFetches: 0,
-      drmFrameBlocks: 0,
-    };
-    for (const ev of diagLogs) {
-      if (ev.event === 'worker_crash' || ev.event === 'worker_unhandled_rejection') {
-        workerCrashes++;
-      } else if (ev.event === 'caption_timedtext_http_blocked') {
-        networkHealth.timedtextBlocks++;
-      } else if (ev.event === 'card_caption_timedtext_cooldown') {
-        networkHealth.cardCaptionCooldowns = (networkHealth.cardCaptionCooldowns ?? 0) + 1;
-      } else if (ev.event === 'caption_android_player_http_error') {
-        networkHealth.playerHttpErrors++;
-      } else if (ev.event === 'innertube_player_bot_cooldown') {
-        networkHealth.playerBotCooldowns++;
-      } else if (ev.event === 'card_meta_fetch_empty') {
-        networkHealth.emptyCardMetaLookups++;
-      } else if (ev.event === 'pass2_thumbnail_fetch_empty') {
-        networkHealth.emptyThumbnailFetches++;
-      } else if (ev.event === 'watch_drm_or_blank_frames_blocked') {
-        networkHealth.drmFrameBlocks++;
-      }
-    }
+    const signals = summarizeDiagnosticEvents(diagLogs);
     return computeDiagnosticHints({
       settings,
       modelStatus,
       rules,
-      workerCrashes,
-      networkHealth,
+      workerCrashes: signals.workerCrashes,
+      webgpuTextFallbacks: signals.webgpuTextFallbacks,
+      webgpuSessionRecoveries: signals.webgpuSessionRecoveries,
+      networkHealth: signals.networkHealth,
     });
   }, [diagLogs, modelStatus, rules, settings]);
 

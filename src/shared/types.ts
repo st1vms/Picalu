@@ -271,6 +271,8 @@ export interface ModelDownloadDetails {
   canCancel: boolean;
 }
 
+export type TextWebGpuFallbackReason = 'parity_failed' | 'session_error';
+
 export interface ModelStatus {
   state:
     | 'uninitialized'
@@ -286,6 +288,10 @@ export interface ModelStatus {
   modelId: string;
   activeBackend: ActiveBackend;
   textBackend?: ActiveBackend;
+  /** Set when hardware WebGPU was available, attempted for text AI, and fell back cleanly to CPU (WASM) */
+  textWebgpuFallback?: TextWebGpuFallbackReason;
+  /** Rounded maximum cosine drift observed when WebGPU text accuracy verification failed */
+  textWebgpuFallbackDrift?: number;
   wasmThreads?: number;
   webgpuAvailable: boolean;
   visionReady?: boolean;
@@ -542,7 +548,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   lowTrafficMode: true,
   advancedMode: false,
   backendPreference: 'auto',
-  gpuPacingMode: 'balanced',
+  gpuPacingMode: 'off',
   watchSampleFps: 0.5,
   maxLogEntries: 1000,
   maxCachedVideos: 5000,
