@@ -240,6 +240,96 @@
   gap: 16px;
 }
 
+.install-card-featured {
+  margin-bottom: 18px;
+  border-color: var(--accent-border);
+  box-shadow: var(--accent-glow);
+}
+
+.install-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.install-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.install-advanced-details {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.install-advanced-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.install-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.install-advanced-summary:hover {
+  background: var(--surface-2);
+}
+
+.install-advanced-summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.install-advanced-summary-text strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.install-advanced-hint {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.install-advanced-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  transition: transform 0.2s ease, color 0.16s ease;
+}
+
+.install-advanced-details[open] .install-advanced-chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.install-advanced-body {
+  padding: 0 22px 22px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
 .install-choice-list {
   margin: 0;
   padding-inline-start: 18px;

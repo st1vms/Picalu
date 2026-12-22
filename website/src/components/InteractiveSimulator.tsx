@@ -8,11 +8,16 @@ import {
 } from '../data/site-content';
 import { useWebsiteI18n } from '../useWebsiteI18n';
 import {
-  matchesTarget,
-  type EvaluatedShort,
-  type EvaluatedVideo,
-  type EvaluatedWatch,
-  type SurfaceTab,
+  SIM_THRESHOLD,
+  findAllMatches,
+  findBestMatch,
+  formatSimScore,
+} from './simulator/simulator-scoring';
+import type {
+  EvaluatedShort,
+  EvaluatedVideo,
+  EvaluatedWatch,
+  SurfaceTab,
 } from './simulator/simulator-types';
 import { SimulatorFeedView } from './simulator/SimulatorFeedView';
 import { SimulatorRuleControls } from './simulator/SimulatorRuleControls';
@@ -101,14 +106,28 @@ export function InteractiveSimulator(): React.JSX.Element {
   // 1. Evaluate Home Feed
   const evaluatedVideos = useMemo<EvaluatedVideo[]>(() => {
     return SIM_FEED_VIDEOS.map((video) => {
-      const highlightRule = activeHighlightRules.find((r) => matchesTarget(video, r)) ?? null;
-      const hideRule = activeFilterRules.find((r) => matchesTarget(video, r)) ?? null;
-      const hasConflict = Boolean(highlightRule && hideRule);
-      const isMasked = Boolean(hideRule);
-      const isHighlighted = Boolean(highlightRule && !hideRule);
-      return { video, highlightRule, hideRule, hasConflict, isHighlighted, isMasked };
+      const localized = {
+        title: t(`sim.feed.${video.id}.title`),
+        category: t(`sim.feed.${video.id}.category`),
+      };
+      const highlightMatch = findBestMatch(video, activeHighlightRules, localized);
+      const hideMatch = findBestMatch(video, activeFilterRules, localized);
+      const hasConflict = Boolean(highlightMatch && hideMatch);
+      const isMasked = Boolean(hideMatch);
+      const isHighlighted = Boolean(highlightMatch && !hideMatch);
+      const activeBreakdown =
+        hideMatch?.breakdown ?? highlightMatch?.breakdown ?? video.baseBreakdown;
+      return {
+        video,
+        highlightMatch,
+        hideMatch,
+        hasConflict,
+        isHighlighted,
+        isMasked,
+        activeBreakdown,
+      };
     });
-  }, [activeHighlightRules, activeFilterRules]);
+  }, [activeHighlightRules, activeFilterRules, t]);
 
   const highlightedShelfItems = evaluatedVideos.filter((item) => item.isHighlighted);
   const mainFeedItems = evaluatedVideos.filter((item) => !item.isHighlighted);
@@ -118,14 +137,26 @@ export function InteractiveSimulator(): React.JSX.Element {
   // 2. Evaluate Desktop Shorts Timeline & Queue
   const evaluatedShorts = useMemo<EvaluatedShort[]>(() => {
     return SIM_SHORTS_ITEMS.map((short, reelIndex) => {
-      const highlightRule = activeHighlightRules.find((r) => matchesTarget(short, r)) ?? null;
-      const hideRule = activeFilterRules.find((r) => matchesTarget(short, r)) ?? null;
-      const hasConflict = Boolean(highlightRule && hideRule);
-      const isMasked = Boolean(hideRule);
-      const isHighlighted = Boolean(highlightRule && !hideRule);
-      return { short, reelIndex, highlightRule, hideRule, hasConflict, isHighlighted, isMasked };
+      const localized = {
+        title: t(`sim.short.${short.id}.title`),
+        channel: short.isSponsored ? t(`sim.short.${short.id}.channel`) : undefined,
+      };
+      const highlightMatch = findBestMatch(short, activeHighlightRules, localized);
+      const hideMatch = findBestMatch(short, activeFilterRules, localized);
+      const hasConflict = Boolean(highlightMatch && hideMatch);
+      const isMasked = Boolean(hideMatch);
+      const isHighlighted = Boolean(highlightMatch && !hideMatch);
+      return {
+        short,
+        reelIndex,
+        highlightMatch,
+        hideMatch,
+        hasConflict,
+        isHighlighted,
+        isMasked,
+      };
     });
-  }, [activeHighlightRules, activeFilterRules]);
+  }, [activeHighlightRules, activeFilterRules, t]);
 
   const queuedShorts = useMemo(
     () => evaluatedShorts.filter((s) => s.isHighlighted),
@@ -135,31 +166,38 @@ export function InteractiveSimulator(): React.JSX.Element {
   // 3. Evaluate Watch Video & Up Next
   const evaluatedWatchVideos = useMemo<EvaluatedWatch[]>(() => {
     return SIM_WATCH_VIDEOS.map((video) => {
-      const highlightRule = activeHighlightRules.find((r) => matchesTarget(video, r)) ?? null;
-      const matchingHideRules = activeFilterRules.filter((r) => matchesTarget(video, r));
-      const hideRule = matchingHideRules[0] ?? null;
-      const hasConflict = Boolean(highlightRule && hideRule);
-      const isMasked = Boolean(hideRule);
-      const isHighlighted = Boolean(highlightRule && !hideRule);
+      const localized = {
+        title: t(`sim.watch.${video.id}.title`),
+        caption: t(`sim.watch.${video.id}.caption`),
+      };
+      const highlightMatch = findBestMatch(video, activeHighlightRules, localized);
+      const matchingHideMatches = findAllMatches(video, activeFilterRules, localized);
+      const hideMatch = matchingHideMatches[0] ?? null;
+      const hasConflict = Boolean(highlightMatch && hideMatch);
+      const isMasked = Boolean(hideMatch);
+      const isHighlighted = Boolean(highlightMatch && !hideMatch);
       return {
         video,
-        highlightRule,
-        matchingHideRules,
-        hideRule,
+        highlightMatch,
+        matchingHideMatches,
+        hideMatch,
         hasConflict,
         isHighlighted,
         isMasked,
       };
     });
-  }, [activeHighlightRules, activeFilterRules]);
+  }, [activeHighlightRules, activeFilterRules, t]);
 
   const activeWatchItem =
     evaluatedWatchVideos.find((w) => w.video.id === activeWatchId) ?? evaluatedWatchVideos[0];
   const dismissedForActiveWatch = dismissedWatchRules[activeWatchItem.video.id] ?? [];
-  const activeWatchBlockRule =
-    activeWatchItem.matchingHideRules.find((r) => !dismissedForActiveWatch.includes(r.id)) ?? null;
-  const dismissedWatchBlockRule = !activeWatchBlockRule
-    ? (activeWatchItem.matchingHideRules.find((r) => dismissedForActiveWatch.includes(r.id)) ?? null)
+  const activeWatchBlockMatch =
+    activeWatchItem.matchingHideMatches.find((m) => !dismissedForActiveWatch.includes(m.rule.id)) ??
+    null;
+  const dismissedWatchBlockMatch = !activeWatchBlockMatch
+    ? (activeWatchItem.matchingHideMatches.find((m) =>
+        dismissedForActiveWatch.includes(m.rule.id)
+      ) ?? null)
     : null;
 
   const upNextOthers = evaluatedWatchVideos.filter((w) => w.video.id !== activeWatchItem.video.id);
@@ -271,6 +309,13 @@ export function InteractiveSimulator(): React.JSX.Element {
             onAddCustomRule={handleAddCustomRule}
           />
 
+          <div className="sim-meta-strip">
+            <span className="pill pill-accent">
+              {t('sim.thresholdPill', { threshold: formatSimScore(SIM_THRESHOLD) })}
+            </span>
+            <p className="sim-mock-note">{t('sim.mockDisclaimer')}</p>
+          </div>
+
           {surface === 'feed' && (
             <SimulatorFeedView
               highlightedShelfItems={highlightedShelfItems}
@@ -300,8 +345,8 @@ export function InteractiveSimulator(): React.JSX.Element {
           {surface === 'watch' && (
             <SimulatorWatchView
               activeWatchItem={activeWatchItem}
-              activeWatchBlockRule={activeWatchBlockRule}
-              dismissedWatchBlockRule={dismissedWatchBlockRule}
+              activeWatchBlockMatch={activeWatchBlockMatch}
+              dismissedWatchBlockMatch={dismissedWatchBlockMatch}
               upNextHighlighted={upNextHighlighted}
               upNextRegular={upNextRegular}
               revealedUpNextIds={revealedUpNextIds}

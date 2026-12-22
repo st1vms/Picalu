@@ -2,6 +2,7 @@ import React from 'react';
 import type { SimRule } from '../../data/site-content';
 import { useWebsiteI18n } from '../../useWebsiteI18n';
 import { EyeOffIcon, PlayIcon, SparklesIcon } from '../Icons';
+import { formatSimScore, getModalityLabelKey } from './simulator-scoring';
 import type { EvaluatedVideo } from './simulator-types';
 
 interface SimulatorFeedViewProps {
@@ -26,7 +27,7 @@ export function SimulatorFeedView({
   const { t } = useWebsiteI18n();
 
   const renderVideoCard = (item: EvaluatedVideo, location: 'shelf' | 'feed') => {
-    const { video, highlightRule, hideRule, hasConflict } = item;
+    const { video, highlightMatch, hideMatch, hasConflict, activeBreakdown } = item;
     const revealed = revealedIds.includes(video.id);
     const showMask = item.isMasked && !revealed;
     const isRevealedBlocked = item.isMasked && revealed;
@@ -37,13 +38,15 @@ export function SimulatorFeedView({
         key={`${location}-${video.id}`}
         className={`sim-video-card${item.isHighlighted ? ' highlighted' : ''}${showMask ? ' masked' : ''}${isRevealedBlocked ? ' revealed-blocked' : ''}`}
       >
-        {showMask && hideRule && (
+        {showMask && hideMatch && (
           <div className="hatched-mask-overlay">
             <EyeOffIcon size={22} />
             <div className="mask-rule-name">
-              {t('sim.hiddenBy', { label: getRuleLabel(hideRule) })}
+              {t('sim.hiddenBy', { label: getRuleLabel(hideMatch.rule) })}
             </div>
-            <div className="mask-reason">{t(`sim.feed.${video.id}.modality`)}</div>
+            <div className="mask-reason">
+              {t(getModalityLabelKey(hideMatch.kind))} · {formatSimScore(hideMatch.score)}
+            </div>
             {hasConflict && <span className="pill pill-warn">{t('sim.conflictOverride')}</span>}
             <button
               type="button"
@@ -78,14 +81,14 @@ export function SimulatorFeedView({
           </div>
 
           <div className="mini-badge-row">
-            {item.isHighlighted && highlightRule && (
+            {item.isHighlighted && highlightMatch && (
               <span className="pill pill-accent">
-                {getRuleLabel(highlightRule)} · {video.score.toFixed(2)}
+                {getRuleLabel(highlightMatch.rule)} · {formatSimScore(highlightMatch.score)}
               </span>
             )}
-            {isRevealedBlocked && hideRule && (
+            {isRevealedBlocked && hideMatch && (
               <span className="pill pill-hide">
-                {t('sim.revealedLabel', { label: getRuleLabel(hideRule) })}
+                {t('sim.revealedLabel', { label: getRuleLabel(hideMatch.rule) })}
               </span>
             )}
             {hasConflict && <span className="pill pill-warn">{t('sim.conflictSuppressed')}</span>}
@@ -108,9 +111,9 @@ export function SimulatorFeedView({
           {isBreakdownOpen && (
             <div className="breakdown-drawer">
               {t('sim.breakdown', {
-                title: video.breakdown.titleChannel.toFixed(2),
-                semantic: video.breakdown.semantic.toFixed(2),
-                visual: video.breakdown.visual.toFixed(2),
+                title: formatSimScore(activeBreakdown.titleChannel),
+                semantic: formatSimScore(activeBreakdown.semantic),
+                visual: formatSimScore(activeBreakdown.visual),
               })}
             </div>
           )}
